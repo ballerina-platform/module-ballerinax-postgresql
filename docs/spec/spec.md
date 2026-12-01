@@ -119,6 +119,29 @@ public isolated function init(string host = "localhost", string? username = "pos
   `cancelSignalTimeout`), and the `url`, `user`, `password`, `serverName`, `serverNames`, `databaseName`,
   `portNumber` and `portNumbers` properties. When `options` is given and neither `ssl` nor `properties` sets
   `sslMode` or `ssl`, the SSL mode is `DISABLE`.
+
+  The names in `properties` are driver property names, not `postgresql:Options` field names. A `properties` entry
+  is ignored only when the `postgresql:Options` field for that driver property is given or has a default value;
+  otherwise the entry is applied. The `postgresql:Options` fields set the following driver properties:
+
+  | `postgresql:Options` field | Driver property |
+  |---|---|
+  | `ssl.mode` | `sslmode`, `ssl` |
+  | `ssl.rootcert` | `sslrootcert` |
+  | `ssl.key` | `sslkey`, `sslcert`, `sslpassword` |
+  | `connectTimeout` | `connectTimeout` |
+  | `socketTimeout` | `socketTimeout` |
+  | `loginTimeout` | `loginTimeout` |
+  | `cancelSignalTimeout` | `cancelSignalTimeout` |
+  | `rowFetchSize` | `defaultRowFetchSize` |
+  | `cachedMetadataFieldsCount` | `databaseMetadataCacheFields` |
+  | `cachedMetadataFieldSize` | `databaseMetadataCacheFieldsMiB` |
+  | `preparedStatementThreshold` | `prepareThreshold` |
+  | `preparedStatementCacheQueries` | `preparedStatementCacheQueries` |
+  | `preparedStatementCacheSize` | `preparedStatementCacheSizeMiB` |
+  | `keepAliveTcpProbe` | `tcpKeepAlive` |
+  | `binaryTransfer` | `binaryTransfer` |
+  | `currentSchema` | `currentSchema` |
 * URL syntax in connection values
 
   The `host` and `database` values are inserted into the connection URL. The client creation fails with an
