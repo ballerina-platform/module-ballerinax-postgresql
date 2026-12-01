@@ -90,6 +90,7 @@ public isolated function init(string host = "localhost", string? username = "pos
   # + keepAliveTcpProbe - Enable or disable the TCP keep-alive probe
   # + binaryTransfer - Use the binary format for sending and receiving data if possible
   # + currentSchema - The schema to be used by the client
+  # + properties - Additional driver properties. A property that the client itself sets is ignored
   public type Options record {|
       SecureSocket ssl = {};
       decimal connectTimeout = 0;
@@ -105,8 +106,24 @@ public isolated function init(string host = "localhost", string? username = "pos
       boolean keepAliveTcpProbe?;
       boolean binaryTransfer?;
       string currentSchema?;
+      map<string|int|boolean> properties?;
   |};
   ``` 
+  The `properties` field passes driver properties that have no field in `postgresql:Options`. Each entry is named
+  as the property of the PostgreSQL JDBC driver data source (for example, `applicationName`), and an unknown name
+  fails the client creation with an `sql:Error`.
+
+  A property that the client sets from an `init` parameter or from another `postgresql:Options` field takes
+  priority over the `properties` entry of the same name, compared ignoring case, and that entry is ignored. This
+  includes the fields that have a default value (`connectTimeout`, `socketTimeout`, `loginTimeout`,
+  `cancelSignalTimeout`), and the `url`, `user`, `password`, `serverName`, `serverNames`, `databaseName`,
+  `portNumber` and `portNumbers` properties. When `options` is given and neither `ssl` nor `properties` sets
+  `sslMode` or `ssl`, the SSL mode is `DISABLE`.
+* URL syntax in connection values
+
+  The `host` and `database` values are inserted into the connection URL. The client creation fails with an
+  `sql:ApplicationError` when one of them contains any of the characters `/ ? & ; = ( ) # ,`. Driver properties
+  must be given in the `properties` field of `postgresql:Options`.
 * SSL Connection:
   ```
   # The SSL configurations to be used when connecting to the PostgreSQL server.

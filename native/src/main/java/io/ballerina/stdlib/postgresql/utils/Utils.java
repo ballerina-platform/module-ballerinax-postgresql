@@ -23,14 +23,41 @@ import io.ballerina.runtime.api.values.BMap;
 import io.ballerina.runtime.api.values.BString;
 import io.ballerina.stdlib.postgresql.Constants;
 
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Set;
+
 /**
  * This class includes utility functions.
  */
 public class Utils {
+
+    private static final Set<String> CLIENT_OWNED_PROPERTIES = Set.of("url", "user", "password", "servername",
+            "servernames", "databasename", "portnumber", "portnumbers");
+
+    private static void addUserProperties(BMap<BString, Object> userProperties, BMap<BString, Object> options) {
+        if (userProperties == null) {
+            return;
+        }
+        for (BString name : userProperties.getKeys()) {
+            if (!CLIENT_OWNED_PROPERTIES.contains(name.getValue().toLowerCase(Locale.ROOT))
+                    && !containsIgnoreCase(options, name.getValue())) {
+                options.put(name, userProperties.get(name));
+            }
+        }
+    }
+
+    // Property names resolve to data source setters ignoring the case of the first letter, and the driver keeps
+    // aliases that differ only in case, such as `sslMode` and `sslmode`.
+    private static boolean containsIgnoreCase(BMap<BString, Object> options, String name) {
+        return Arrays.stream(options.getKeys()).anyMatch(key -> key.getValue().equalsIgnoreCase(name));
+    }
+
     public static BMap generateOptionsMap(BMap postgresqlOptions) {
         if (postgresqlOptions != null) {
             BMap<BString, Object> options = ValueCreator.createMapValue();
-            addSSLOptions(postgresqlOptions.getMapValue(Constants.Options.SSL), options);
+            BMap secureSocket = postgresqlOptions.getMapValue(Constants.Options.SSL);
+            addSSLOptions(secureSocket, options);
             long connectTimeout = getTimeout(postgresqlOptions.get(Constants.Options.CONNECT_TIMEOUT_SECONDS));
             if (connectTimeout >= 0) {
                 options.put(Constants.DatabaseProps.CONNECT_TIMEOUT, connectTimeout);
@@ -110,6 +137,12 @@ public class Utils {
                 options.put(Constants.DatabaseProps.CURRENT_SCHEMA, postgresqlOptions
                         .getStringValue(Constants.Options.CURRENT_SCHEMA));
             }
+            addUserProperties(postgresqlOptions.getMapValue(Constants.Options.PROPERTIES), options);
+            // SSL is disabled only when neither the `ssl` option nor the user properties configure it.
+            if (secureSocket == null && !containsIgnoreCase(options, Constants.DatabaseProps.SSL_MODE.getValue())
+                    && !containsIgnoreCase(options, Constants.DatabaseProps.SSL.getValue())) {
+                options.put(Constants.DatabaseProps.SSL_MODE, Constants.DatabaseProps.SSL_MODE_DISABLED);
+            }
             return options;
         }
         return null;
@@ -136,9 +169,7 @@ public class Utils {
     }
 
     private static void addSSLOptions(BMap secureSocket, BMap<BString, Object> options) {
-        if (secureSocket == null) {
-            options.put(Constants.DatabaseProps.SSL_MODE, Constants.DatabaseProps.SSL_MODE_DISABLED);
-        } else {
+        if (secureSocket != null) {
             BString mode = secureSocket.getStringValue(Constants.SecureSocket.MODE);
             options.put(Constants.DatabaseProps.SSL_MODE, mode);
             if (mode != Constants.DatabaseProps.SSL_MODE_DISABLED) {

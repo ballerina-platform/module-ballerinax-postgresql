@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- [Log a warning when `host` or `database` contains URL syntax](https://github.com/ballerina-platform/ballerina-library/issues/3511)
+- [Add the `properties` field to `Options` to pass driver properties](https://github.com/ballerina-platform/ballerina-library/issues/3511)
+
+### Changed
+- [Reject `host` and `database` values that contain URL syntax](https://github.com/ballerina-platform/ballerina-library/issues/3511)
 
 ## [1.19.2] - 2026-11-27
 

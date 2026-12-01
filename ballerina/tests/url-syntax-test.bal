@@ -14,13 +14,14 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import ballerina/sql;
 import ballerina/test;
 
 @test:Config {
     groups: ["connection", "url-syntax"]
 }
-function testUrlSyntaxWarningForPlainValues() {
-    string[] flagged = warnOnUrlSyntax({
+function testUrlSyntaxInPlainValues() {
+    sql:ApplicationError? result = checkUrlSyntax({
         host: "db.example.com",
         port: 5432,
         user: "postgres",
@@ -29,14 +30,14 @@ function testUrlSyntaxWarningForPlainValues() {
         options: (),
         connectionPool: ()
     });
-    test:assertEquals(flagged, []);
+    test:assertEquals(result, ());
 }
 
 @test:Config {
     groups: ["connection", "url-syntax"]
 }
-function testUrlSyntaxWarningWithoutDatabase() {
-    string[] flagged = warnOnUrlSyntax({
+function testUrlSyntaxWithoutDatabase() {
+    sql:ApplicationError? result = checkUrlSyntax({
         host: "localhost",
         port: 5432,
         user: "postgres",
@@ -45,39 +46,32 @@ function testUrlSyntaxWarningWithoutDatabase() {
         options: (),
         connectionPool: ()
     });
-    test:assertEquals(flagged, []);
+    test:assertEquals(result, ());
 }
 
 @test:Config {
     groups: ["connection", "url-syntax"]
 }
-function testUrlSyntaxWarningForEachCharacter() {
+function testUrlSyntaxInDatabaseForEachCharacter() {
     foreach string c in ["/", "?", "&", ";", "=", "(", ")", "#", ","] {
-        string[] flagged = warnOnUrlSyntax({
-            host: "localhost",
-            port: 5432,
-            user: "postgres",
-            password: (),
-            database: "shop" + c + "db",
-            options: (),
-            connectionPool: ()
-        });
-        test:assertEquals(flagged, ["database"], string `character ${c}`);
+        Client|sql:Error dbClient = new (database = "shop" + c + "db");
+        if dbClient is sql:ApplicationError {
+            test:assertEquals(dbClient.message(), "The `database` value contains the URL syntax character `" + c
+                + "`. Pass driver properties in `options.properties`.");
+        } else {
+            test:assertFail(string `Expected an sql:ApplicationError for the character ${c}`);
+        }
     }
 }
 
 @test:Config {
     groups: ["connection", "url-syntax"]
 }
-function testUrlSyntaxWarningForHostAndDatabase() {
-    string[] flagged = warnOnUrlSyntax({
-        host: "localhost/shop?sslmode=disable",
-        port: 5432,
-        user: "postgres",
-        password: (),
-        database: "shop?sslmode=disable",
-        options: (),
-        connectionPool: ()
-    });
-    test:assertEquals(flagged, ["host", "database"]);
+function testUrlSyntaxInHost() {
+    Client|sql:Error dbClient = new (host = "localhost/shop?sslmode=disable");
+    if dbClient is sql:ApplicationError {
+        test:assertTrue(dbClient.message().startsWith("The `host` value contains the URL syntax character `/`."));
+    } else {
+        test:assertFail("Expected an sql:ApplicationError");
+    }
 }
