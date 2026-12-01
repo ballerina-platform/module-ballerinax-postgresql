@@ -258,7 +258,7 @@ The driver applies the timeouts in whole seconds; how a value with a fractional 
 
 ### 4.4. Compile-time validation
 
-The compiler plugin checks a mapping constructor that is the `options` argument of a `postgresql:Client` `new` expression (as a named argument, or as the sixth positional argument in a call without named arguments), or the initializer of a variable declaration whose type is `postgresql:Options` or a union containing it. For each field whose value is a numeric literal, optionally preceded by a unary `-`, including the fields with default values of a spread record:
+The compiler plugin checks a mapping constructor that is the `options` argument of a `postgresql:Client` `new` expression (as a named argument, or as the sixth positional argument in a call without named arguments), or the initializer of a variable declaration whose type is `postgresql:Options` or a union containing it. For each field whose value is a numeric literal, optionally preceded by a unary `-` (a shorthand field, a spread or any other expression is not checked):
 
 | Code | Field | Condition | Kind |
 |---|---|---|---|
