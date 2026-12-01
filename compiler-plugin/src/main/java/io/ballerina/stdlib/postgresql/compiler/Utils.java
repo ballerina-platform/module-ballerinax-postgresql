@@ -322,7 +322,6 @@ public class Utils {
             case Constants.OutParameter.TSVECTOR:
             case Constants.OutParameter.TSQUERY:
             case Constants.OutParameter.JSONPATH:
-            case Constants.OutParameter.PGBIT:
             case Constants.OutParameter.BITSTRING:
             case Constants.OutParameter.VARBITSTRING:
             case Constants.OutParameter.PGLSN:
@@ -338,6 +337,12 @@ public class Utils {
             case Constants.OutParameter.REGTYPE:
             case Constants.OutParameter.BINARY:
                 if (requestedReturnType == TypeDescKind.STRING) {
+                    return null;
+                }
+                return new DiagnosticInfo(POSTGRESQL_201.getCode(), POSTGRESQL_201.getMessage(),
+                        POSTGRESQL_201.getSeverity());
+            case Constants.OutParameter.PGBIT:
+                if (requestedReturnType == TypeDescKind.STRING || requestedReturnType == TypeDescKind.BOOLEAN) {
                     return null;
                 }
                 return new DiagnosticInfo(POSTGRESQL_201.getCode(), POSTGRESQL_201.getMessage(),
