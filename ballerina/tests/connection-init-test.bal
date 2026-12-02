@@ -135,6 +135,60 @@ function testWithOptions2() returns error? {
 @test:Config {
     groups: ["connection", "connection-init"]
 }
+function testWithProperties() returns error? {
+    Client dbClient = check new (username = user, password = password, database = connectDB, port = port,
+        options = {properties: {applicationName: "properties-test"}}
+    );
+    string|sql:Error applicationName = dbClient->queryRow(`SELECT current_setting('application_name')`);
+    check dbClient.close();
+    test:assertEquals(applicationName, "properties-test");
+}
+
+@test:Config {
+    groups: ["connection", "connection-init"]
+}
+function testWithUnknownProperty() {
+    Client|sql:Error dbClient = new (username = user, password = password, database = connectDB, port = port,
+        options = {properties: {noSuchProperty: "value"}}
+    );
+    test:assertTrue(dbClient is sql:Error, "An unknown property should fail the initialisation.");
+}
+
+@test:Config {
+    groups: ["connection", "connection-init"]
+}
+function testPropertyAppliedWithoutTypedOption() {
+    Client|sql:Error dbClient = new (username = user, password = password, database = connectDB, port = port,
+        options = {properties: {sslMode: "verify-full"}}
+    );
+    test:assertTrue(dbClient is sql:Error, "The `sslMode` property is not applied.");
+}
+
+@test:Config {
+    groups: ["connection", "connection-init"]
+}
+function testTypedOptionPriorityOverProperties() returns error? {
+    foreach string name in ["sslmode", "sslMode", "SslMode"] {
+        Client dbClient = check new (username = user, password = password, database = connectDB, port = port,
+            options = {ssl: {mode: DISABLE}, properties: {[name]: "verify-full"}}
+        );
+        check dbClient.close();
+    }
+}
+
+@test:Config {
+    groups: ["connection", "connection-init"]
+}
+function testInitParameterPriorityOverProperties() returns error? {
+    Client dbClient = check new (username = user, password = password, database = connectDB, port = port,
+        options = {properties: {url: "jdbc:postgresql://localhost:1/none", user: "nobody", password: "<ignored>"}}
+    );
+    check dbClient.close();
+}
+
+@test:Config {
+    groups: ["connection", "connection-init"]
+}
 function testWithConnectionPool() returns error? {
     sql:ConnectionPool connectionPool = {
         maxOpenConnections: 25

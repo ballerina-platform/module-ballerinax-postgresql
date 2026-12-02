@@ -1,0 +1,10 @@
+[
+  {
+    "name": "org.postgresql.ds.PGSimpleDataSource",
+    "allPublicMethods": true
+  },
+  {
+    "name": "org.postgresql.ds.common.BaseDataSource",
+    "allPublicMethods": true
+  }
+]

@@ -46,6 +46,7 @@ public isolated client class Client {
             connectionPool: connectionPool
         };
 
+        check checkUrlSyntax(clientConfig);
         return createClient(self, clientConfig, sql:getGlobalConnectionPool());
     }
 
@@ -154,6 +155,7 @@ type ClientConfiguration record {|
 # + keepAliveTcpProbe - Enable or disable the TCP keep-alive probe
 # + binaryTransfer - Use the binary format for sending and receiving data if possible
 # + currentSchema - The schema to be used by the client
+# + properties - Additional driver properties. A property that the client itself sets is ignored
 public type Options record {|
     SecureSocket ssl?;
     decimal connectTimeout = 0;
@@ -169,6 +171,7 @@ public type Options record {|
     boolean keepAliveTcpProbe?;
     boolean binaryTransfer?;
     string currentSchema?;
+    map<string|int|boolean> properties?;
 |};
 
 # Possible values for the SSL mode.
@@ -204,6 +207,23 @@ public type CertKey record {|
     string keyFile;
     string keyPassword?;
 |};
+
+const URL_SYNTAX_CHARACTERS = "/?&;=()#,";
+
+isolated function checkUrlSyntax(ClientConfiguration clientConfig) returns sql:ApplicationError? {
+    map<string?> fields = {host: clientConfig.host, database: clientConfig.database};
+    foreach [string, string?] [name, value] in fields.entries() {
+        if value is () {
+            continue;
+        }
+        foreach string:Char c in value {
+            if URL_SYNTAX_CHARACTERS.includes(c) {
+                return error sql:ApplicationError("The `" + name + "` value contains the URL syntax character `" + c
+                    + "`. Pass driver properties in `options.properties`.");
+            }
+        }
+    }
+}
 
 isolated function createClient(Client postgresqlClient, ClientConfiguration clientConf, 
     sql:ConnectionPool globalConnPool) returns sql:Error? = @java:Method {

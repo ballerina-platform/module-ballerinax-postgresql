@@ -63,6 +63,7 @@ public final class Constants {
         public static final BString TCP_KEEP_ALIVE = StringUtils.fromString("keepAliveTcpProbe");
         public static final BString BINARY_TRANSFER = StringUtils.fromString("binaryTransfer");
         public static final BString CURRENT_SCHEMA = StringUtils.fromString("currentSchema");
+        public static final BString PROPERTIES = StringUtils.fromString("properties");
     }
     /**
      * Constants for ssl configuration.
