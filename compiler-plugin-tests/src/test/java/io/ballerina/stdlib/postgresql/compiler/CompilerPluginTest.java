@@ -186,7 +186,10 @@ public class CompilerPluginTest {
                 .sorted(Comparator.comparingInt(r -> r.location().lineRange().startLine().line()))
                 .collect(Collectors.toList());
 
-        PostgreSQLDiagnosticsCode[] expectedCodes = {PostgreSQLDiagnosticsCode.SQL_101, PostgreSQLDiagnosticsCode.SQL_102, PostgreSQLDiagnosticsCode.SQL_102, PostgreSQLDiagnosticsCode.SQL_103, PostgreSQLDiagnosticsCode.SQL_103, PostgreSQLDiagnosticsCode.POSTGRESQL_101, PostgreSQLDiagnosticsCode.POSTGRESQL_102, PostgreSQLDiagnosticsCode.POSTGRESQL_101};
+        PostgreSQLDiagnosticsCode[] expectedCodes = {PostgreSQLDiagnosticsCode.SQL_101,
+                PostgreSQLDiagnosticsCode.SQL_102, PostgreSQLDiagnosticsCode.SQL_102, PostgreSQLDiagnosticsCode.SQL_103,
+                PostgreSQLDiagnosticsCode.SQL_103, PostgreSQLDiagnosticsCode.POSTGRESQL_101,
+                PostgreSQLDiagnosticsCode.POSTGRESQL_102, PostgreSQLDiagnosticsCode.POSTGRESQL_101};
         int[] expectedLines = {26, 27, 29, 34, 35, 36, 40, 40};
         Assert.assertEquals(errorDiagnosticsList.size(), expectedCodes.length, errorDiagnosticsList.toString());
         for (int i = 0; i < expectedCodes.length; i++) {

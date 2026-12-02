@@ -38,5 +38,8 @@ public function main() returns error? {
     postgresql:Options options = {rowFetchSize: 0, cachedMetadataFieldsCount: 0x0, cachedMetadataFieldSize: 0,
         preparedStatementThreshold: 99999999999};
     postgresql:Options negativeOptions = {rowFetchSize: -0x1, preparedStatementCacheQueries: -99999999999};
-    _ = [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, options, negativeOptions];
+    postgresql:Client c12 = check new ("url", connectionPool = {
+        maxConnectionLifeTime: 29.999999999999999999999999999999999d});
+    postgresql:Client c13 = check new ("url", options = {connectTimeout: -1e-6144d});
+    _ = [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, options, negativeOptions, c12, c13];
 }
