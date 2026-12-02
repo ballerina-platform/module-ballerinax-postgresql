@@ -25,6 +25,7 @@ import io.ballerina.stdlib.postgresql.Constants;
 
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -35,13 +36,38 @@ public class Utils {
     private static final Set<String> CLIENT_OWNED_PROPERTIES = Set.of("url", "user", "password", "servername",
             "servernames", "databasename", "portnumber", "portnumbers");
 
-    private static void addUserProperties(BMap<BString, Object> userProperties, BMap<BString, Object> options) {
+    // A typed option that is given sets its driver property, even when its value leaves the driver default.
+    private static final Map<String, BString> TYPED_OPTION_PROPERTIES = Map.ofEntries(
+            typedOption(Constants.DatabaseProps.CONNECT_TIMEOUT, Constants.Options.CONNECT_TIMEOUT_SECONDS),
+            typedOption(Constants.DatabaseProps.SOCKET_TIMEOUT, Constants.Options.SOCKET_TIMEOUT_SECONDS),
+            typedOption(Constants.DatabaseProps.LOGIN_TIMEOUT, Constants.Options.LOGIN_TIMEOUT_SECONDS),
+            typedOption(Constants.DatabaseProps.ROW_FETCH_SIZE, Constants.Options.ROW_FETCH_SIZE),
+            typedOption(Constants.DatabaseProps.DB_METADATA_CACHE_FIELDS, Constants.Options.DB_METADATA_CACHE_FIELDS),
+            typedOption(Constants.DatabaseProps.DB_METADATA_CACHE_FIELDS_MIB,
+                    Constants.Options.DB_METADATA_CACHE_FIELDS_MIB),
+            typedOption(Constants.DatabaseProps.PREPARE_THRESHOLD, Constants.Options.PREPARE_THRESHOLD),
+            typedOption(Constants.DatabaseProps.PREPARED_STATEMENT_CACHE_QUERIES,
+                    Constants.Options.PREPARED_STATEMENT_CACHE_QUERIES),
+            typedOption(Constants.DatabaseProps.PREPARED_STATEMENT_CACHE_SIZE_MIB,
+                    Constants.Options.PREPARED_STATEMENT_CACHE_SIZE_MIB),
+            typedOption(Constants.DatabaseProps.CANCEL_SIGNAL_TIMEOUT, Constants.Options.CANCEL_SIGNAL_TIMEOUT));
+
+    private static Map.Entry<String, BString> typedOption(BString property, BString option) {
+        return Map.entry(property.getValue().toLowerCase(Locale.ROOT), option);
+    }
+
+    private static void addUserProperties(BMap postgresqlOptions, BMap<BString, Object> options) {
+        BMap<BString, Object> userProperties = postgresqlOptions.getMapValue(Constants.Options.PROPERTIES);
         if (userProperties == null) {
             return;
         }
         for (BString name : userProperties.getKeys()) {
-            if (!CLIENT_OWNED_PROPERTIES.contains(name.getValue().toLowerCase(Locale.ROOT))
-                    && !containsIgnoreCase(options, name.getValue())) {
+            String lowerCaseName = name.getValue().toLowerCase(Locale.ROOT);
+            BString typedOption = TYPED_OPTION_PROPERTIES.get(lowerCaseName);
+            boolean setByClient = CLIENT_OWNED_PROPERTIES.contains(lowerCaseName)
+                    || (typedOption != null && postgresqlOptions.containsKey(typedOption))
+                    || containsIgnoreCase(options, name.getValue());
+            if (!setByClient) {
                 options.put(name, userProperties.get(name));
             }
         }
@@ -137,7 +163,7 @@ public class Utils {
                 options.put(Constants.DatabaseProps.CURRENT_SCHEMA, postgresqlOptions
                         .getStringValue(Constants.Options.CURRENT_SCHEMA));
             }
-            addUserProperties(postgresqlOptions.getMapValue(Constants.Options.PROPERTIES), options);
+            addUserProperties(postgresqlOptions, options);
             // SSL is disabled only when neither the `ssl` option nor the user properties configure it.
             if (secureSocket == null && !containsIgnoreCase(options, Constants.DatabaseProps.SSL_MODE.getValue())
                     && !containsIgnoreCase(options, Constants.DatabaseProps.SSL.getValue())) {

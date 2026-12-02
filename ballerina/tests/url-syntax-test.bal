@@ -25,7 +25,7 @@ function testUrlSyntaxInPlainValues() {
         host: "db.example.com",
         port: 5432,
         user: "postgres",
-        password: "p?a&s;s=w(o)r#d,/",
+        password: "${DB_PASSWORD}?&;=()#,/",
         database: "shop_db",
         options: (),
         connectionPool: ()
