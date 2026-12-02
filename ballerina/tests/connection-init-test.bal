@@ -181,7 +181,7 @@ function testTypedOptionPriorityOverProperties() returns error? {
 }
 function testInitParameterPriorityOverProperties() returns error? {
     Client dbClient = check new (username = user, password = password, database = connectDB, port = port,
-        options = {properties: {url: "jdbc:postgresql://localhost:1/none", user: "nobody", password: "none"}}
+        options = {properties: {url: "jdbc:postgresql://localhost:1/none", user: "nobody", password: "<ignored>"}}
     );
     check dbClient.close();
 }

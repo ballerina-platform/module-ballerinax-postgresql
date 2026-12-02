@@ -29,6 +29,7 @@ function typedOptionPriorityCases() returns map<[Options, string, string]> {
         "socketTimeout": [{}, "socketTimeout", "invalid"],
         "loginTimeout": [{}, "loginTimeout", "invalid"],
         "cancelSignalTimeout": [{}, "cancelSignalTimeout", "invalid"],
+        "rowFetchSize zero": [{rowFetchSize: 0}, "defaultRowFetchSize", "invalid"],
         "rowFetchSize": [{rowFetchSize: 20}, "defaultRowFetchSize", "invalid"],
         "cachedMetadataFieldsCount": [
             {cachedMetadataFieldsCount: 65536, cachedMetadataFieldSize: 5},
