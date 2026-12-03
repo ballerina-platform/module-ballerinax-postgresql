@@ -377,7 +377,7 @@ The following outcomes of the binding are determined by the driver and the serve
 2. `sql:NVarcharValue`, `sql:NCharValue`, `sql:ClobValue`, `sql:NClobValue`, `sql:RowValue`, `sql:StructValue`, `sql:RefValue`, `sql:NVarcharArrayValue` and `sql:VarBinaryArrayValue` are rejected by the driver, and the operation returns an `sql:DatabaseError`.
 3. `sql:BitValue` and `sql:BooleanValue` are bound as `boolean` values, which the server does not accept for a `bit` column; `postgresql:PGBitValue` binds a `bit` value ([§7.3](#73-typed-value-classes)).
 4. A `float` is bound as `double precision`, which the server does not accept for a `money` column; a `decimal` (`numeric`) is accepted.
-5. `()` is bound as `NULL` without a type. When the server cannot infer the type of the parameter from the statement, for example in `SELECT ${value}`, the operation returns an `sql:DatabaseError`.
+5. `()` is bound as `NULL` without a type. When the server cannot infer the type of the parameter from the statement, for example in `SELECT 1 WHERE ${value} IS NULL`, the operation returns an `sql:DatabaseError`.
 6. An `int` is bound as `bigint` ([SQL §6.3](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#63-basic-types)), so a function or procedure whose parameter is `integer` is not found by a call that passes an `int` ([§9.2](#92-behaviour)).
 7. The time zone of `time:Civil` and `time:Utc` values bound to zoned and unzoned columns is specified in [§8.5](#85-time-zones) rule 4.
 
@@ -903,7 +903,7 @@ The listener returns the errors of the CDC specification. In particular, a confi
 
 ## 14. Planned changes
 
-This section is informative. It lists behaviour changes planned for the next major version; the rest of this specification describes the current release.
+This section is informative. It lists behaviour changes planned for the next major version; the rest of this specification describes the behaviour of the current major version. Where a release behaves differently, the difference is a bug in that release, tracked in [ballerina-library#9985](https://github.com/ballerina-platform/ballerina-library/issues/9985).
 
 | Change | Affected rule | Current behaviour | Planned behaviour | How to keep the current behaviour |
 |---|---|---|---|---|
