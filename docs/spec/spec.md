@@ -264,7 +264,7 @@ The driver applies the timeouts in whole seconds; how a value with a fractional 
 1. When `useXADatasource` is `true`, the data source class is `io.ballerina.stdlib.postgresql.datasource.PostgreSQLXADataSource`, which extends the driver's `org.postgresql.xa.PGXADataSource` and also implements `javax.sql.DataSource`.
 2. The pool is created as specified in [SQL §4.8](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#48-xa-data-sources). Because the class implements `javax.sql.DataSource`, the client gets a regular pool when the transaction manager is not enabled (SQL §4.8 rule 2).
 3. Two-phase commit requires the server's `max_prepared_transactions` to be greater than `0`. Otherwise, the server rejects the prepare step of the transaction.
-4. Limitation: the runtime gives every participant of a transaction the same XA transaction identifier, and PostgreSQL requires an identifier to be unique per server. Two XA clients of the same server, including clients of different databases on it, therefore cannot take part in one transaction: the server rejects the prepare step of the second one. Each XA client in a transaction MUST connect to a different server.
+4. Limitation: two XA clients of the same server, including clients of different databases on it, cannot take part in one transaction; the server rejects the prepare step of the second one. Each XA client in a transaction MUST connect to a different server.
 
 ### 4.5. Compile-time validation
 
