@@ -154,6 +154,7 @@ type ClientConfiguration record {|
 # + keepAliveTcpProbe - Enable or disable the TCP keep-alive probe
 # + binaryTransfer - Use the binary format for sending and receiving data if possible
 # + currentSchema - The schema to be used by the client
+# + useXADatasource - Enable XA transactions
 public type Options record {|
     SecureSocket ssl?;
     decimal connectTimeout = 0;
@@ -169,6 +170,7 @@ public type Options record {|
     boolean keepAliveTcpProbe?;
     boolean binaryTransfer?;
     string currentSchema?;
+    boolean useXADatasource = false;
 |};
 
 # Possible values for the SSL mode.

@@ -1,0 +1,8 @@
+[
+  {
+    "name": "io.ballerina.stdlib.postgresql.datasource.PostgreSQLXADataSource",
+    "allDeclaredConstructors": true,
+    "allPublicConstructors": true,
+    "allPublicMethods": true
+  }
+]

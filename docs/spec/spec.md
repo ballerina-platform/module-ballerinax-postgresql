@@ -90,6 +90,7 @@ public isolated function init(string host = "localhost", string? username = "pos
   # + keepAliveTcpProbe - Enable or disable the TCP keep-alive probe
   # + binaryTransfer - Use the binary format for sending and receiving data if possible
   # + currentSchema - The schema to be used by the client
+  # + useXADatasource - Enable XA transactions
   public type Options record {|
       SecureSocket ssl = {};
       decimal connectTimeout = 0;
@@ -105,6 +106,7 @@ public isolated function init(string host = "localhost", string? username = "pos
       boolean keepAliveTcpProbe?;
       boolean binaryTransfer?;
       string currentSchema?;
+      boolean useXADatasource = false;
   |};
   ``` 
 * SSL Connection:
@@ -133,6 +135,10 @@ public isolated function init(string host = "localhost", string? username = "pos
       string keyPassword?;
   |};
   ```
+
+When `useXADatasource` is `true`, the client uses an XA data source and can take part in XA transactions
+together with other XA resources. Two-phase commit requires the PostgreSQL server to have
+`max_prepared_transactions` set to a value greater than 0.
 
 ## 2.1. Connection Pool Handling
 
