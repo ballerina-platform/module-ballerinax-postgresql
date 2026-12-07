@@ -20,8 +20,9 @@ import ballerina/test;
 string xaTransactionDB1 = "xa_transaction_1";
 string xaTransactionDB2 = "xa_transaction_2";
 
-// Each client is on a different server, because the runtime gives all participants of a
-// transaction the same XA transaction identifier, which PostgreSQL requires to be unique per server.
+// Each client is on a different server: with the transaction manager disabled, the runtime gives all
+// participants of a transaction the same XA transaction identifier, which PostgreSQL requires to be
+// unique per server.
 
 type XAResultCount record {
     int count;
