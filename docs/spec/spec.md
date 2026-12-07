@@ -138,8 +138,8 @@ public isolated function init(string host = "localhost", string? username = "pos
 
 When `useXADatasource` is `true`, the client uses an XA data source and can take part in XA transactions
 together with other XA resources. Two-phase commit requires the PostgreSQL server to have
-`max_prepared_transactions` set to a value greater than 0. As a limitation, each XA client in a transaction must
-connect to a different server.
+`max_prepared_transactions` set to a value greater than 0. As a limitation, when the Ballerina transaction manager is not
+enabled, each XA client in a transaction must connect to a different server.
 
 ## 2.1. Connection Pool Handling
 
