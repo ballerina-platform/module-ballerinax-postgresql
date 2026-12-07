@@ -26,4 +26,5 @@ module io.ballerina.stdlib.postgresql {
     requires java.sql;
     exports io.ballerina.stdlib.postgresql;
     exports io.ballerina.stdlib.postgresql.nativeimpl;
+    exports io.ballerina.stdlib.postgresql.datasource;
 }
