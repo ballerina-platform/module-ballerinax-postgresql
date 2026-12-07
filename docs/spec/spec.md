@@ -151,7 +151,7 @@ The connector builds the URL as follows:
 5. The connector does not validate, escape or encode `host` or `database`; they are inserted into the URL as given and MUST be trusted input. The driver interprets characters that have a meaning in the URL syntax as further URL parts or properties: for example, the `database` `"shop?sslmode=disable"` connects to `shop` with TLS disabled ([§13](#13-security-considerations)).
 6. When `host` or `database` contains one of the characters `/`, `?`, `&`, `;`, `=`, `(`, `)`, `#` and `,`, the initializer logs a warning and creates the client as rule 5 states.
 
-The URL and the driver property map are the pool key of the client ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection)), so clients with equal parameters and equal options share a pool.
+The URL, the user, the password, the data source class and the driver property map are the pool key of the client ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection)), so clients with equal parameters and equal options share a pool.
 
 ### 3.5. Operations
 
@@ -195,7 +195,7 @@ Values the plugin does not check are checked at run time ([SQL §4.7](https://gi
 
 ### 3.8. Interactions
 
-- A client given no `connectionPool` uses the global pool configuration, so clients with equal URLs and driver property maps share one pool ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection)); the outcome for a client whose `username` or `password` differs from that pool's is that of SQL §4.6 rule 6.
+- A client given no `connectionPool` uses the global pool configuration, so clients with equal URLs, users, passwords, data source classes and driver property maps share one pool ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection)). Clients whose `username` or `password` differ never share a pool (SQL §4.6 rule 6).
 - `options` are part of the pool key through the driver property map ([§4.3](#43-driver-properties)): two clients whose `options` give different driver property maps use different pools. Timeout fields that are not given set no driver property, so they do not change the map. `options` `()` gives no driver property map, and `{}` gives a map that holds `sslmode` ([§5.3](#53-behaviour) rule 2); an absent map and a map are different keys ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection) rule 2), so clients whose `options` differ only in `()` and `{}` use different pools.
 - Clients that differ in `useXADatasource` have different data source classes, so they never share a pool ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection) rule 6).
 
@@ -264,7 +264,7 @@ The driver applies the timeouts in whole seconds; how a value with a fractional 
 1. When `useXADatasource` is `true`, the data source class is `io.ballerina.stdlib.postgresql.datasource.PostgreSQLXADataSource`, which extends the driver's `org.postgresql.xa.PGXADataSource` and also implements `javax.sql.DataSource`.
 2. The pool is created as specified in [SQL §4.8](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#48-xa-data-sources). Because the class implements `javax.sql.DataSource`, the client gets a regular pool when the transaction manager is not enabled (SQL §4.8 rule 2).
 3. Two-phase commit requires the server's `max_prepared_transactions` to be greater than `0`. Otherwise, the server rejects the prepare step of the transaction.
-4. Limitation: two XA clients of the same server, including clients of different databases on it, cannot take part in one transaction; the server rejects the prepare step of the second one. Each XA client in a transaction MUST connect to a different server.
+4. Limitation: when the Ballerina transaction manager is not enabled, two XA clients of the same server, including clients of different databases on it, cannot take part in one transaction; the server rejects the prepare step of the second one. Each XA client in such a transaction MUST connect to a different server.
 
 ### 4.5. Compile-time validation
 
