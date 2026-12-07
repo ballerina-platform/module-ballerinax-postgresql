@@ -39,9 +39,10 @@ The released versions of the specification can be found under the relevant GitHu
     - [4.1. Description](#41-description)
     - [4.2. Configuration](#42-configuration)
     - [4.3. Driver properties](#43-driver-properties)
-    - [4.4. Compile-time validation](#44-compile-time-validation)
-    - [4.5. Errors](#45-errors)
-    - [4.6. Interactions](#46-interactions)
+    - [4.4. XA data source](#44-xa-data-source)
+    - [4.5. Compile-time validation](#45-compile-time-validation)
+    - [4.6. Errors](#46-errors)
+    - [4.7. Interactions](#47-interactions)
 - [5. SSL/TLS](#5-ssltls)
     - [5.1. Description](#51-description)
     - [5.2. Configuration](#52-configuration)
@@ -136,7 +137,7 @@ The initializer takes the following parameters.
 ### 3.3. Driver
 
 1. The connector does not contain the driver. The program MUST provide it, for example by importing `ballerinax/postgresql.driver` or by adding a pgjdbc JAR as a platform dependency.
-2. The connector always gives the data source class name `org.postgresql.ds.PGSimpleDataSource`. The URL, the user, the password and the driver properties are therefore set as data source properties ([SQL §4.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#47-pool-creation) rule 7). The connector provides no XA data source.
+2. The connector always gives the data source class name `org.postgresql.ds.PGSimpleDataSource`, or `io.ballerina.stdlib.postgresql.datasource.PostgreSQLXADataSource` when `useXADatasource` is `true` ([§4.4](#44-xa-data-source)). The URL, the user, the password and the driver properties are therefore set as data source properties ([SQL §4.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#47-pool-creation) rule 7).
 3. If the data source class cannot be loaded, the initializer returns an `sql:ApplicationError` ([SQL §4.10](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#410-errors)).
 
 ### 3.4. Connection URL
@@ -180,7 +181,7 @@ The `ballerinax/postgresql` compiler plugin checks each `new` expression whose t
 1. Values that are not literals, including the fields given through a spread, are not checked, and the build does not fail because of them.
 2. The plugin does not check a module whose compilation already has errors.
 3. A numeric literal is checked by its value, whatever its form: a hexadecimal literal such as `0x10` is checked as `16`, and a literal outside the range of a 32-bit integer, such as `3000000000`, is checked by its value.
-4. The `options` argument is checked as specified in [§4.4](#44-compile-time-validation).
+4. The `options` argument is checked as specified in [§4.5](#45-compile-time-validation).
 
 Values the plugin does not check are checked at run time ([SQL §4.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#47-pool-creation) step 3). A `sql:ConnectionPool` variable declaration is checked by the `sql` compiler plugin ([SQL §4.9](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#49-compile-time-validation)).
 
@@ -196,6 +197,7 @@ Values the plugin does not check are checked at run time ([SQL §4.7](https://gi
 
 - A client given no `connectionPool` uses the global pool configuration, so clients with equal URLs and driver property maps share one pool ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection)); the outcome for a client whose `username` or `password` differs from that pool's is that of SQL §4.6 rule 6.
 - `options` are part of the pool key through the driver property map ([§4.3](#43-driver-properties)): two clients whose `options` give different driver property maps use different pools. Timeout fields that are not given set no driver property, so they do not change the map. `options` `()` gives no driver property map, and `{}` gives a map that holds `sslmode` ([§5.3](#53-behaviour) rule 2); an absent map and a map are different keys ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection) rule 2), so clients whose `options` differ only in `()` and `{}` use different pools.
+- Clients that differ in `useXADatasource` have different data source classes, so they never share a pool ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection) rule 6).
 
 ### 3.9. Example: Client creation
 
@@ -239,6 +241,7 @@ The URL is `jdbc:postgresql://db.example.com:5433/shop` ([§3.4](#34-connection-
 | `currentSchema` | `string` | absent | Schema search path of the connections, for example `"inventory"`, so that unqualified names are resolved in that schema. Absent means the server's default. `""` gives the connections an empty schema search path: only the system schemas are searched for unqualified names, and creating an object with an unqualified name results in an `sql:DatabaseError`. |
 | `stringType` | `VARCHAR` or `UNSPECIFIED` | `VARCHAR` | How `string` values and the string forms of the character typed values are sent ([§6.3](#63-driver-defined-outcomes) rule 1). `UNSPECIFIED` sets the driver property `stringtype` to `unspecified`; `VARCHAR` sets no driver property. |
 | `generatedKeysMode` | `sql:GeneratedKeysMode` | `sql:ALL_STATEMENTS` | The statements for which generated keys are requested ([§3.5](#35-operations) rule 2). It sets no driver property and is not part of the pool key ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection) rule 7). |
+| `useXADatasource` | `boolean` | `false` | When `true`, the XA data source class is used ([§4.4](#44-xa-data-source)). It sets no driver property. |
 
 The driver applies the timeouts in whole seconds; how a value with a fractional part is rounded is _unspecified_.
 
@@ -256,7 +259,13 @@ The driver applies the timeouts in whole seconds; how a value with a fractional 
 3. The connector gives the pool no property of its own: the wait for a pool connection is set by the `connectionTimeout` field of the pool configuration alone ([SQL §4.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#47-pool-creation)), and no option makes client creation fail through the pool.
 4. No other driver property can be set through the client. The driver defaults apply to all others.
 
-### 4.4. Compile-time validation
+### 4.4. XA data source
+
+1. When `useXADatasource` is `true`, the data source class is `io.ballerina.stdlib.postgresql.datasource.PostgreSQLXADataSource`, which extends the driver's `org.postgresql.xa.PGXADataSource` and also implements `javax.sql.DataSource`.
+2. The pool is created as specified in [SQL §4.8](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#48-xa-data-sources). Because the class implements `javax.sql.DataSource`, the client gets a regular pool when the transaction manager is not enabled (SQL §4.8 rule 2).
+3. Two-phase commit requires the server's `max_prepared_transactions` to be greater than `0`. Otherwise, the server rejects the prepare step of the transaction.
+
+### 4.5. Compile-time validation
 
 The compiler plugin checks a mapping constructor that is the `options` argument of a `postgresql:Client` `new` expression (as a named argument, or as the sixth positional argument in a call without named arguments), or the initializer of a variable declaration whose type is `postgresql:Options` or a union containing it. For each field whose value is a numeric literal, optionally preceded by a unary `-` (a shorthand field, a spread or any other expression is not checked):
 
@@ -267,12 +276,12 @@ The compiler plugin checks a mapping constructor that is the `options` argument 
 
 Rules 1 to 3 of [§3.6](#36-compile-time-validation) apply. The value `0` is accepted for every field; for `cachedMetadataFieldsCount` and `cachedMetadataFieldSize` it disables the cache, and for `rowFetchSize` it means the driver's default ([§4.2](#42-configuration)).
 
-### 4.5. Errors
+### 4.6. Errors
 
 1. The options are not validated at run time. Setting an option never makes the initializer panic.
 2. A value that the driver rejects makes pool creation or the verification connection fail, reported as specified in [§3.7](#37-errors).
 
-### 4.6. Interactions
+### 4.7. Interactions
 
 - A failure caused by `socketTimeout` during an operation is a database error: the operation returns an `sql:DatabaseError` ([SQL §15.3](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#153-mapping)).
 - `currentSchema` applies to every statement of the client, including the statements of `call`.
@@ -767,7 +776,7 @@ This section states how the connector meets the connector obligations of [SQL §
 | Result iteration | Yes | `postgresql:CustomResultIterator`, which applies the connector's result conversion; its `getNextQueryResult` behaves as [SQL §12.4.2](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#1242-moving-to-the-next-result). |
 | Pool properties | No | None; the pool configuration alone sets the pool ([§4.3](#43-driver-properties) rule 3). |
 | Metric tags | Yes | [§11.2](#112-metric-tags). |
-| Data source | Yes | `org.postgresql.ds.PGSimpleDataSource` ([§3.3](#33-driver)). |
+| Data source | Yes | `org.postgresql.ds.PGSimpleDataSource` or `PostgreSQLXADataSource` ([§3.3](#33-driver), [§4.4](#44-xa-data-source)). |
 
 ## 11. Observability
 
