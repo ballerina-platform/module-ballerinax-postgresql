@@ -17,6 +17,7 @@
  */
 package io.ballerina.stdlib.postgresql.parameterprocessor;
 
+import io.ballerina.runtime.api.Module;
 import io.ballerina.runtime.api.creators.TypeCreator;
 import io.ballerina.runtime.api.creators.ValueCreator;
 import io.ballerina.runtime.api.types.ArrayType;
@@ -28,6 +29,7 @@ import io.ballerina.runtime.api.utils.XmlUtils;
 import io.ballerina.runtime.api.values.BArray;
 import io.ballerina.runtime.api.values.BObject;
 import io.ballerina.stdlib.postgresql.Constants;
+import io.ballerina.stdlib.postgresql.utils.ConversionHelperUtils;
 import io.ballerina.stdlib.postgresql.utils.ConverterUtils;
 import io.ballerina.stdlib.postgresql.utils.ModuleUtils;
 import io.ballerina.stdlib.sql.exception.DataError;
@@ -37,10 +39,18 @@ import io.ballerina.stdlib.sql.parameterprocessor.DefaultResultParameterProcesso
 import io.ballerina.stdlib.sql.utils.PrimitiveTypeColumnDefinition;
 import io.ballerina.stdlib.sql.utils.Utils;
 
+import java.nio.charset.StandardCharsets;
+import java.sql.Array;
 import java.sql.CallableStatement;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.SQLXML;
+import java.sql.Struct;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Objects;
 
 import static io.ballerina.runtime.api.utils.StringUtils.fromString;
 
@@ -56,6 +66,7 @@ public class PostgresResultParameterProcessor extends DefaultResultParameterProc
                         ModuleUtils.getModule(), "CustomResultIterator");
     private static final ArrayType stringArrayType = TypeCreator.createArrayType(PredefinedTypes.TYPE_STRING);
     private static final ArrayType jsonArrayType = TypeCreator.createArrayType(PredefinedTypes.TYPE_JSON);
+    private static final String BYTEA_HEX_PREFIX = "\\x";
 
     /**
     * Singleton static method that returns an instance of `PostgresResultParameterProcessor`.
@@ -107,29 +118,29 @@ public class PostgresResultParameterProcessor extends DefaultResultParameterProc
                 return ConverterUtils.convertNumRangeRecordArray(dataArray, ballerinaArray);
             case Constants.ArrayTypes.TSRANGE:
                 if (type.toString().contains(Constants.TypeRecordNames.TIMESTAMP_RANGE_CIVIL_RECORD)) {
-                    ballerinaArray = createEmptyBBRefValueArray(Constants.TS_CIVIL_RANGE_RECORD_TYPE);
+                    ballerinaArray = ValueCreator.createArrayValue(Constants.TS_CIVIL_RANGE_ARRAY_TYPE);
                     return ConverterUtils.convertTsRangeRecordArray(dataArray, ballerinaArray,
                             Constants.TypeRecordNames.TIMESTAMP_RANGE_CIVIL_RECORD);
                 }
-                ballerinaArray = createEmptyBBRefValueArray(Constants.TS_RANGE_RECORD_TYPE);
+                ballerinaArray = ValueCreator.createArrayValue(Constants.TS_RANGE_ARRAY_TYPE);
                 return ConverterUtils.convertTsRangeRecordArray(dataArray, ballerinaArray,
                         Constants.TypeRecordNames.TIMESTAMP_RANGE_RECORD);
             case Constants.ArrayTypes.TSTZRANGE:
                 if (type.toString().contains(Constants.TypeRecordNames.TIMESTAMP_TZ_RANGE_CIVIL_RECORD)) {
-                    ballerinaArray = createEmptyBBRefValueArray(Constants.TS_TZ_CIVIL_RANGE_RECORD_TYPE);
+                    ballerinaArray = ValueCreator.createArrayValue(Constants.TS_TZ_CIVIL_RANGE_ARRAY_TYPE);
                     return ConverterUtils.convertTstzRangeRecordArray(dataArray, ballerinaArray,
                             Constants.TypeRecordNames.TIMESTAMP_TZ_RANGE_CIVIL_RECORD);
                 }
-                ballerinaArray = createEmptyBBRefValueArray(Constants.TS_TZ_RANGE_RECORD_TYPE);
+                ballerinaArray = ValueCreator.createArrayValue(Constants.TS_TZ_RANGE_ARRAY_TYPE);
                 return ConverterUtils.convertTstzRangeRecordArray(dataArray, ballerinaArray,
                         Constants.TypeRecordNames.TIMESTAMP_TZ_RANGE_RECORD);
             case Constants.ArrayTypes.DATERANGE:
                 if (type.toString().contains(Constants.TypeRecordNames.DATE_RANGE_RECORD)) {
-                    ballerinaArray = createEmptyBBRefValueArray(Constants.DATE_RANGE_RECORD_TYPE);
+                    ballerinaArray = ValueCreator.createArrayValue(Constants.DATE_RANGE_ARRAY_TYPE);
                     return ConverterUtils.convertDateRangeRecordArray(dataArray, ballerinaArray,
                             Constants.TypeRecordNames.DATE_RANGE_RECORD);
                 }
-                ballerinaArray = createEmptyBBRefValueArray(Constants.DATE_RECORD_RANGE_RECORD_TYPE);
+                ballerinaArray = ValueCreator.createArrayValue(Constants.DATE_RECORD_RANGE_ARRAY_TYPE);
                 return ConverterUtils.convertDateRangeRecordArray(dataArray, ballerinaArray,
                         Constants.TypeRecordNames.DATE_RECORD_RANGE_RECORD);
             case Constants.ArrayTypes.INET:
@@ -268,12 +279,14 @@ public class PostgresResultParameterProcessor extends DefaultResultParameterProc
 
     @Override
     public Object convertXml(SQLXML value, int sqlType, Type type) throws DataError, SQLException {
+        // A result column of type xml never reaches here with a string target: the column type check rejects it.
+        if (type.getTag() == TypeTags.STRING_TAG) {
+            return value == null ? null : fromString(value.getString());
+        }
         Utils.validatedInvalidFieldAssignment(sqlType, type, "SQL XML");
         if (value != null) {
             if (type.getTag() == TypeTags.XML_TAG) {
                 return XmlUtils.parse(value.getBinaryStream());
-            } else if (type.getTag() == TypeTags.STRING_TAG) {
-                return fromString(value.toString());
             } else {
                 throw new TypeMismatchError("Xml", type.getName(), new String[] {"xml", "string"});
             }
@@ -484,10 +497,104 @@ public class PostgresResultParameterProcessor extends DefaultResultParameterProc
     @Override
     public Object convertBinary(Object value, int sqlType, Type ballerinaType) throws DataError {
         if (ballerinaType.getTag() == TypeTags.STRING_TAG) {
+            if (value instanceof byte[]) {
+                return fromString(BYTEA_HEX_PREFIX + HexFormat.of().formatHex((byte[]) value));
+            }
             return convertChar(value.toString(), sqlType, ballerinaType);
+        } else if (isByteArrayType(ballerinaType)) {
+            if (value instanceof byte[]) {
+                return ValueCreator.createArrayValue((byte[]) value);
+            }
+            return ValueCreator.createArrayValue(value.toString().getBytes(StandardCharsets.UTF_8));
         } else {
-            throw new TypeMismatchError("Binary", ballerinaType.getName(), "string");
+            throw new TypeMismatchError("Binary", ballerinaType.getName(), new String[]{"byte[]", "string"});
         }
+    }
+
+    private static boolean isByteArrayType(Type type) {
+        return type.getTag() == TypeTags.BYTE_ARRAY_TAG || (type.getTag() == TypeTags.ARRAY_TAG
+                && ((ArrayType) type).getElementType().getTag() == TypeTags.BYTE_TAG);
+    }
+
+    @Override
+    public BArray convertArray(Array array, int sqlType, Type type) throws SQLException, DataError {
+        if (array == null || !Constants.ArrayTypes.MONEY.equals(array.getBaseTypeName())) {
+            return super.convertArray(array, sqlType, type);
+        }
+        Utils.validatedInvalidFieldAssignment(sqlType, type, "SQL Array");
+        // The driver parses money elements as double and fails on the currency symbol, so read the text.
+        List<Double> elements = new ArrayList<>();
+        boolean containsNull = false;
+        try (ResultSet elementResultSet = array.getResultSet()) {
+            while (elementResultSet.next()) {
+                String text = elementResultSet.getString(2);
+                containsNull |= text == null;
+                elements.add(text == null ? null : ConversionHelperUtils.parseMoney(text).doubleValue());
+            }
+        }
+        if (elements.stream().allMatch(Objects::isNull)) {
+            return super.convertArray(array, sqlType, type);
+        }
+        if (containsNull) {
+            BArray ballerinaArray = createEmptyBBRefValueArray(PredefinedTypes.TYPE_FLOAT);
+            for (Double element : elements) {
+                ballerinaArray.append(element);
+            }
+            return ballerinaArray;
+        }
+        double[] values = new double[elements.size()];
+        for (int i = 0; i < values.length; i++) {
+            values[i] = elements.get(i);
+        }
+        return ValueCreator.createArrayValue(values);
+    }
+
+    @Override
+    public Object processStructResult(ResultSet resultSet, int columnIndex, int sqlType, Type ballerinaType)
+            throws DataError, SQLException {
+        Object value = resultSet.getObject(columnIndex);
+        if (value instanceof Struct) {
+            return convertStruct((Struct) value, sqlType, ballerinaType);
+        }
+        if (value == null) {
+            return null;
+        }
+        if (isDefaultStreamConstraint(ballerinaType)) {
+            return fromString(value.toString());
+        }
+        if (isPostgresqlType(ballerinaType, Constants.TypeRecordNames.CUSTOM_TYPES)) {
+            return ConverterUtils.convertCustomTypeToRecord(value, ballerinaType.getName());
+        }
+        throw new TypeMismatchError("PostgreSQL composite", ballerinaType.getName(),
+                new String[]{"postgresql:CustomValues", "string"});
+    }
+
+    @Override
+    public Object processBooleanResult(ResultSet resultSet, int columnIndex, int sqlType, Type ballerinaType)
+            throws DataError, SQLException {
+        ResultSetMetaData metaData = resultSet.getMetaData();
+        if (!Constants.PGtypes.PGBIT.equals(metaData.getColumnTypeName(columnIndex))
+                || metaData.getPrecision(columnIndex) <= 1) {
+            return super.processBooleanResult(resultSet, columnIndex, sqlType, ballerinaType);
+        }
+        if (ballerinaType.getTag() != TypeTags.STRING_TAG) {
+            throw new TypeMismatchError("PostgreSQL bit(" + metaData.getPrecision(columnIndex) + ")",
+                    ballerinaType.getName(), "string");
+        }
+        String bits = resultSet.getString(columnIndex);
+        return bits == null ? null : fromString(bits);
+    }
+
+    private static boolean isDefaultStreamConstraint(Type type) {
+        return type.getTag() == TypeTags.RECORD_TYPE_TAG
+                && io.ballerina.stdlib.sql.Constants.DEFAULT_STREAM_CONSTRAINT_NAME.equals(type.getName());
+    }
+
+    private static boolean isPostgresqlType(Type type, String typeName) {
+        Module module = type.getPackage();
+        return typeName.equals(type.getName()) && module != null
+                && ModuleUtils.getModule().getOrg().equals(module.getOrg())
+                && ModuleUtils.getModule().getName().equals(module.getName());
     }
 
     @Override

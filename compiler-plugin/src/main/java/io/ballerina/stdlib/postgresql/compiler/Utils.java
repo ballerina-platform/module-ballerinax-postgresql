@@ -336,7 +336,6 @@ public class Utils {
             case Constants.OutParameter.REGPROCEDURE:
             case Constants.OutParameter.REGROLE:
             case Constants.OutParameter.REGTYPE:
-            case Constants.OutParameter.BINARY:
                 if (requestedReturnType == TypeDescKind.STRING) {
                     return null;
                 }
@@ -371,6 +370,13 @@ public class Utils {
                 }
                 return new DiagnosticInfo(POSTGRESQL_203.getCode(), POSTGRESQL_203.getMessage(),
                         POSTGRESQL_203.getSeverity());
+            case Constants.OutParameter.BINARY:
+                if (requestedReturnType == TypeDescKind.ARRAY ||
+                        requestedReturnType == TypeDescKind.STRING) {
+                    return null;
+                }
+                return new DiagnosticInfo(POSTGRESQL_201.getCode(), POSTGRESQL_201.getMessage(),
+                        POSTGRESQL_201.getSeverity());
             case Constants.OutParameter.XML:
                 if (requestedReturnType == TypeDescKind.XML ||
                         requestedReturnType == TypeDescKind.STRING) {

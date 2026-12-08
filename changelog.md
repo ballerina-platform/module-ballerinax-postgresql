@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - [Support XA transactions through the `useXADatasource` client option](https://github.com/ballerina-platform/ballerina-library/issues/10016)
 
+### Fixed
+- [Fix binding and reading of composite, range, array, money, `bit(n)` and OUT parameter values](https://github.com/ballerina-platform/ballerina-library/issues/10060)
+
 ## [1.19.2] - 2026-11-27
 
 ### Fixed

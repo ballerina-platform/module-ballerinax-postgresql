@@ -47,7 +47,6 @@ import java.sql.Array;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.sql.Time;
 import java.sql.Types;
 import java.time.LocalTime;
 import java.time.OffsetTime;
@@ -142,7 +141,14 @@ public class PostgresStatementParameterProcessor extends DefaultStatementParamet
                 throw Utils.throwInvalidParameterError(innerValue, "Double Array");
             }            
         }        
-        return new Object[]{arrayData, "FLOAT4"};
+        return new Object[]{arrayData, Constants.ArrayTypes.FLOAT8};
+    }
+
+    @Override
+    protected Object[] getCharValueArrayData(Object value) throws DataError {
+        Object[] arrayData = super.getCharValueArrayData(value);
+        arrayData[1] = Constants.ArrayTypes.BPCHAR;
+        return arrayData;
     }
 
     @Override
@@ -716,7 +722,7 @@ public class PostgresStatementParameterProcessor extends DefaultStatementParamet
                     Object timeObject = ConverterUtils.convertTimetz(offsetTime);
                     preparedStatement.setObject(index, timeObject);
                 } else {
-                    preparedStatement.setTime(index, Time.valueOf(localTime));
+                    preparedStatement.setObject(index, localTime);
                 }
             } else {
                 throw Utils.throwInvalidParameterError(value, sqlType);

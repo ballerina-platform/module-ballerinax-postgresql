@@ -351,6 +351,7 @@ public final class Constants {
      * Constants for Datatypes names in PostgreSQL.
      */
     public static final class PGtypes {
+        public static final String MONEY = "money";
         public static final String INET = "inet";
         public static final String CIDR = "cidr";
         public static final String MACADDR = "macaddr";
@@ -390,6 +391,8 @@ public final class Constants {
      * Constants for Datatypes names in PostgreSQL.
      */
     public static final class ArrayTypes {
+        public static final String FLOAT8 = "float8";
+        public static final String BPCHAR = "bpchar";
         public static final String POINT = "point";
         public static final String LINE = "line";
         public static final String LSEG = "lseg";

@@ -638,14 +638,13 @@ public class ConverterUtils {
         return setPGobject(Constants.PGtypes.PGBIT, stringValue);
     }
 
-    public static PGmoney convertMoney(Object value) throws DataError, SQLException {
-        PGmoney money;
+    public static PGobject convertMoney(Object value) throws DataError, SQLException {
+        PGobject money;
         if (value instanceof BString) {
             String stringValue = value.toString();
             money = setPGmoney(stringValue);
         } else if (value instanceof BDecimal) {
-            double doubleValue = ((BDecimal) value).decimalValue().doubleValue();
-            money = setPGmoney(doubleValue);
+            money = setPGobject(Constants.PGtypes.MONEY, ((BDecimal) value).decimalValue().toPlainString());
         } else if (value instanceof Double) {
             double doubleValue = (Double) value;
             money = setPGmoney(doubleValue);
@@ -668,11 +667,11 @@ public class ConverterUtils {
                 if (values == null) {
                     return null;
                 } 
-                customRecord = ConversionHelperUtils.
-                        getRecordType(values);
-                ArrayList<Object> objectArray = ConversionHelperUtils.getArrayType
-                        ((BArray) customRecord.get(Constants.Custom.VALUES));
-                stringValue = ConversionHelperUtils.convertCustomType(objectArray);
+                Object fieldValues = ConversionHelperUtils.getRecordType(values).get(Constants.Custom.VALUES);
+                if (fieldValues == null) {
+                    return null;
+                }
+                stringValue = ConversionHelperUtils.convertCustomType((BArray) fieldValues);
                 return setPGobject(typeName, stringValue);
             } else {
                 throw new TypeMismatchError("PostgreSQL Custom", TypeUtils.getType(value).getName(),
@@ -695,9 +694,11 @@ public class ConverterUtils {
                 if (enumRecord == null) {
                     return null;
                 }
-                customRecord = ConversionHelperUtils.getRecordType(customRecord.get(Constants.Custom.VALUE));
-                String valueName = customRecord.get(Constants.Custom.VALUE).toString();
-                return setPGobject(typeName, valueName);
+                Object label = ConversionHelperUtils.getRecordType(enumRecord).get(Constants.Custom.VALUE);
+                if (label == null) {
+                    return null;
+                }
+                return setPGobject(typeName, label.toString());
             } else {
                 throw new TypeMismatchError("PostgreSQL Enum", TypeUtils.getType(value).getName(),
                         "postgresql:EnumRecord");
@@ -936,7 +937,7 @@ public class ConverterUtils {
             }
     }
 
-    public static BMap convertInt4rangeToRecord(Object value, String typeName) {
+    public static BMap convertInt4rangeToRecord(Object value, String typeName) throws DataError {
         Map<String, Object> valueMap;
         if (value == null) {
             return null;
@@ -953,7 +954,7 @@ public class ConverterUtils {
             typeName, valueMap);
     }
 
-    public static BMap convertInt8rangeToRecord(Object value, String typeName) {
+    public static BMap convertInt8rangeToRecord(Object value, String typeName) throws DataError {
         Map<String, Object> valueMap;
         if (value == null) {
             return null;
@@ -970,7 +971,7 @@ public class ConverterUtils {
             typeName, valueMap);
     }
 
-    public static BMap convertNumRangeToRecord(Object value, String typeName) {
+    public static BMap convertNumRangeToRecord(Object value, String typeName) throws DataError {
         Map<String, Object> valueMap;
         if (value == null) {
             return null;
@@ -1024,7 +1025,7 @@ public class ConverterUtils {
         }
     }
 
-    private static BMap convertTimestampRangeToRecord(Object value, String typeName) {
+    private static BMap convertTimestampRangeToRecord(Object value, String typeName) throws DataError {
         Map<String, Object> valueMap;
         if (value == null) {
             return null;
@@ -1057,15 +1058,13 @@ public class ConverterUtils {
         } 
     }
 
-    public static BMap convertCustomTypeToRecord(Object value, String typeName) {
-        Map<String, Object> valueMap = new HashMap<>();
+    public static BMap<BString, Object> convertCustomTypeToRecord(Object value, String typeName) {
         if (value == null) {
             return null;
         }
-        valueMap.put(Constants.Custom.VALUES, ConversionHelperUtils.
-                    convertCustomTypeToString(value.toString()));
-        return ValueCreator.createRecordValue(ModuleUtils.getModule(),
-                typeName, valueMap);
+        Map<String, Object> valueMap = new HashMap<>();
+        valueMap.put(Constants.Custom.VALUES, ConversionHelperUtils.parseComposite(value.toString()));
+        return ValueCreator.createRecordValue(ModuleUtils.getModule(), typeName, valueMap);
     }
 
     public static Object[] convertPointArray(Object value) throws SQLException {
@@ -1433,7 +1432,7 @@ public class ConverterUtils {
                 arrayData[i] = convertBit(innerValue);
             }
         }
-        return new Object[]{arrayData, Constants.ArrayTypes.BIT_VARYING};
+        return new Object[]{arrayData, Constants.ArrayTypes.BIT};
     }
 
     public static Object[] convertVarBitStringArray(Object value) throws SQLException {
@@ -1449,7 +1448,7 @@ public class ConverterUtils {
                 arrayData[i] = convertVarBit(innerValue);
             }
         }
-        return new Object[]{arrayData, Constants.ArrayTypes.BIT};
+        return new Object[]{arrayData, Constants.ArrayTypes.BIT_VARYING};
     }
 
     public static Object[] convertXmlArray(Object value) throws SQLException {
@@ -1678,7 +1677,7 @@ public class ConverterUtils {
 
     public static Object[] convertMoneyArray(Object value) throws DataError, SQLException {
         int arrayLength = ((BArray) value).size();
-        Object[] arrayData = new PGmoney[arrayLength];
+        Object[] arrayData = new PGobject[arrayLength];
         Object arrayItem, innerValue;
         for (int i = 0; i < arrayLength; i++) {
             arrayItem = ((BArray) value).get(i);
@@ -1765,7 +1764,8 @@ public class ConverterUtils {
         return intervalDataArray;
     }
 
-    public static BArray convertInt4RangeRecordArray(Object[] dataArray, BArray int4rangeDataArray) {
+    public static BArray convertInt4RangeRecordArray(Object[] dataArray, BArray int4rangeDataArray)
+            throws DataError {
         for (int i = 0; i < dataArray.length; i++) {
             int4rangeDataArray.add(i, convertInt4rangeToRecord(dataArray[i],
                  Constants.TypeRecordNames.INTEGER_RANGE_RECORD));
@@ -1773,7 +1773,8 @@ public class ConverterUtils {
         return int4rangeDataArray;
     }
 
-    public static BArray convertInt8RangeRecordArray(Object[] dataArray, BArray int8rangeDataArray) {
+    public static BArray convertInt8RangeRecordArray(Object[] dataArray, BArray int8rangeDataArray)
+            throws DataError {
         for (int i = 0; i < dataArray.length; i++) {
             int8rangeDataArray.add(i, convertInt8rangeToRecord(dataArray[i], 
                 Constants.TypeRecordNames.LONG_RANGE_RECORD));
@@ -1781,7 +1782,8 @@ public class ConverterUtils {
         return int8rangeDataArray;
     }
 
-    public static BArray convertNumRangeRecordArray(Object[] dataArray, BArray numrangeDataArray) {
+    public static BArray convertNumRangeRecordArray(Object[] dataArray, BArray numrangeDataArray)
+            throws DataError {
         for (int i = 0; i < dataArray.length; i++) {
             numrangeDataArray.add(i, convertNumRangeToRecord(dataArray[i],
                 Constants.TypeRecordNames.NUMERICAL_RANGE_RECORD));
