@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - [Support XA transactions through the `useXADatasource` client option](https://github.com/ballerina-platform/ballerina-library/issues/10016)
 
+### Fixed
+- [Fix client initialization panic when a cache count option is set without its size option](https://github.com/ballerina-platform/ballerina-library/issues/10052)
+
 ## [1.19.2] - 2026-11-27
 
 ### Fixed

@@ -56,7 +56,7 @@ public class Utils {
                     options.put(Constants.DatabaseProps.DB_METADATA_CACHE_FIELDS, cachedMetadataFieldsCount);
                 }
             }
-            if (postgresqlOptions.containsKey(Constants.Options.DB_METADATA_CACHE_FIELDS)) {
+            if (postgresqlOptions.containsKey(Constants.Options.DB_METADATA_CACHE_FIELDS_MIB)) {
                 long cachedMetadataFieldSize = postgresqlOptions
                                     .getIntValue(Constants.Options.DB_METADATA_CACHE_FIELDS_MIB);
                 if (cachedMetadataFieldSize >= 0) {
@@ -78,7 +78,7 @@ public class Utils {
                                      preparedStatementCacheQueries);
                 }
             }
-            if (postgresqlOptions.containsKey(Constants.Options.PREPARED_STATEMENT_CACHE_QUERIES)) {
+            if (postgresqlOptions.containsKey(Constants.Options.PREPARED_STATEMENT_CACHE_SIZE_MIB)) {
                 long preparedStatementCacheSize = postgresqlOptions
                                     .getIntValue(Constants.Options.PREPARED_STATEMENT_CACHE_SIZE_MIB);
                 if (preparedStatementCacheSize >= 0) {
