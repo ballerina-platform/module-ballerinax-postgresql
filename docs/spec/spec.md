@@ -148,8 +148,8 @@ The connector builds the URL as follows:
 2. If `port` is greater than `0`, `:` and `port` are appended.
 3. `/` is appended.
 4. If `database` is neither `()` nor `""`, `database` is appended.
-5. The connector does not validate, escape or encode `host` or `database`; they are inserted into the URL as given and MUST be trusted input. The driver interprets characters that have a meaning in the URL syntax as further URL parts or properties: for example, the `database` `"shop?sslmode=disable"` connects to `shop` with TLS disabled ([§13](#13-security-considerations)).
-6. When `host` or `database` contains one of the characters `/`, `?`, `&`, `;`, `=`, `(`, `)`, `#` and `,`, the initializer logs a warning and creates the client as rule 5 states.
+5. The connector does not escape or encode `host` or `database`; they are inserted into the URL as given and MUST be trusted input ([§13](#13-security-considerations)).
+6. When `host` or `database` contains one of the characters `/`, `?`, `&`, `;`, `=`, `(`, `)`, `#` and `,`, the initializer returns an `sql:ApplicationError` before the pool is created. `host` is checked before `database`, and the message names the field of the first value that contains such a character, and that character, but not the value. Driver properties are set through `properties` ([§4.3](#43-driver-properties) rule 5).
 
 The URL, the user, the password, the data source class and the driver property map are the pool key of the client ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection)), so clients with equal parameters and equal options share a pool.
 
@@ -190,6 +190,8 @@ Values the plugin does not check are checked at run time ([SQL §4.7](https://gi
 | Condition | Error |
 |---|---|
 | The data source class cannot be loaded (no driver) | `sql:ApplicationError`, returned by the initializer |
+| `host` or `database` contains URL syntax ([§3.4](#34-connection-url) rule 6) | `sql:ApplicationError`, returned by the initializer |
+| A `properties` entry is not a property of the data source class, or the driver rejects its value ([§4.3](#43-driver-properties) rule 5) | `sql:ApplicationError`, returned by the initializer ([SQL §4.10](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#410-errors)) |
 | Pool creation or the verification connection fails, including an unreachable server, failed authentication, an unknown database and a failed TLS handshake | As specified in [SQL §3.5](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#35-errors) and [SQL §4.10](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#410-errors) |
 | Any other failure | As specified in [SQL §15](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#15-errors) |
 
@@ -242,6 +244,7 @@ The URL is `jdbc:postgresql://db.example.com:5433/shop` ([§3.4](#34-connection-
 | `stringType` | `VARCHAR` or `UNSPECIFIED` | `VARCHAR` | How `string` values and the string forms of the character typed values are sent ([§6.3](#63-driver-defined-outcomes) rule 1). `UNSPECIFIED` sets the driver property `stringtype` to `unspecified`; `VARCHAR` sets no driver property. |
 | `generatedKeysMode` | `sql:GeneratedKeysMode` | `sql:ALL_STATEMENTS` | The statements for which generated keys are requested ([§3.5](#35-operations) rule 2). It sets no driver property and is not part of the pool key ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection) rule 7). |
 | `useXADatasource` | `boolean` | `false` | When `true`, the XA data source class is used ([§4.4](#44-xa-data-source)). It sets no driver property. |
+| `properties` | `map<string\|int\|boolean>` | absent | Further driver properties, each named as a property of the pgjdbc data source, such as `applicationName` ([§4.3](#43-driver-properties) rule 5). Absent means none. |
 
 The driver applies the timeouts in whole seconds; how a value with a fractional part is rounded is _unspecified_.
 
@@ -257,7 +260,13 @@ The driver applies the timeouts in whole seconds; how a value with a fractional 
     6. `tcpKeepAlive`: `keepAliveTcpProbe`, `binaryTransfer`: `binaryTransfer`, and `currentSchema`: `currentSchema`, each when its field is present.
     7. `stringtype`: `unspecified`, when `stringType` is `UNSPECIFIED`.
 3. The connector gives the pool no property of its own: the wait for a pool connection is set by the `connectionTimeout` field of the pool configuration alone ([SQL §4.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#47-pool-creation)), and no option makes client creation fail through the pool.
-4. No other driver property can be set through the client. The driver defaults apply to all others.
+4. No other driver property can be set through the client except through `properties` (rule 5). The driver defaults apply to all others.
+5. When `properties` is given, the connector sets each of its entries as a driver property with the entry's name and value, after the properties of rule 2, except an entry that is ignored. An entry is ignored when its name, compared ignoring case:
+    1. is the name of a driver property set by rule 2;
+    2. is the driver property of rule 2.2 to 2.5 for a field that is present, also when the field's value sets no driver property; or
+    3. is `url`, `user`, `password`, `serverName`, `serverNames`, `databaseName`, `portNumber` or `portNumbers`.
+
+   An entry whose name is not a property of the data source class, or whose value the driver rejects, makes the initializer return an `sql:ApplicationError` ([SQL §4.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#47-pool-creation) step 7).
 
 ### 4.4. XA data source
 
@@ -279,7 +288,7 @@ Rules 1 to 3 of [§3.6](#36-compile-time-validation) apply. The value `0` is acc
 
 ### 4.6. Errors
 
-1. The options are not validated at run time. Setting an option never makes the initializer panic.
+1. The options are not validated at run time, except for the `properties` entries ([§4.3](#43-driver-properties) rule 5). Setting an option never makes the initializer panic.
 2. A value that the driver rejects makes pool creation or the verification connection fail, reported as specified in [§3.7](#37-errors).
 
 ### 4.7. Interactions
@@ -316,7 +325,7 @@ Rules 1 to 3 of [§3.6](#36-compile-time-validation) apply. The value `0` is acc
 ### 5.3. Behaviour
 
 1. When `options` is `()`, the connector sets no TLS property, and the driver's default mode, `prefer`, applies.
-2. When `options` is given without `ssl`, the connector sets the driver property `sslmode` to `DISABLE`, so the connection is not encrypted. A program that gives `options` and requires an encrypted connection MUST also give `ssl`.
+2. When `options` is given without `ssl`, the connector sets the driver property `sslmode` to `DISABLE`, so the connection is not encrypted, unless `properties` has an entry named `sslmode` or `ssl`, compared ignoring case ([§4.3](#43-driver-properties) rule 5); the connector then sets no `sslmode` of its own. A program that gives `options` and requires an encrypted connection MUST also give `ssl`.
 3. When `ssl` is given, the connector sets the driver property `sslmode` to the value of `mode`, and the driver property `ssl` to `true`; `sslmode` determines the behaviour.
 4. When `key` is a `crypto:KeyStore`, the driver properties `sslkey` and `sslpassword` are set to its `path` and `password`, so the key store is a PKCS #12 file. When `key` is a `postgresql:CertKey`, `sslcert` is set to `certFile`, `sslkey` to `keyFile`, and `sslpassword` to `keyPassword` when it is present.
 5. When `rootcert` is present, the driver property `sslrootcert` is set to it.
@@ -902,7 +911,7 @@ The listener returns the errors of the CDC specification. In particular, a confi
 ## 13. Security considerations
 
 1. The security considerations of [SQL §18](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#18-security-considerations) apply, including rule 2 on clients that share a pool through the global pool configuration; a client given its own `sql:ConnectionPool` value does not share a pool with clients that use other credentials.
-2. `host` and `database` are placed in the connection URL without validation or escaping, so they MUST be trusted input: a value containing URL syntax can change the server, the database or driver properties, such as `sslmode` ([§3.4](#34-connection-url) rule 5). The initializer logs a warning for such a value ([§3.4](#34-connection-url) rule 6); it is rejected in the next major version ([§14](#14-planned-changes)).
+2. `host` and `database` are placed in the connection URL without escaping, and they select the server and the database, so they MUST be trusted input ([§3.4](#34-connection-url) rule 5). A value containing URL syntax characters is rejected, so it cannot set driver properties ([§3.4](#34-connection-url) rule 6). `properties` can set any driver property that [§4.3](#43-driver-properties) rule 5 does not ignore, such as `sslmode` when `ssl` is absent, so it MUST also be trusted input.
 3. When `options` is given without `ssl`, the connection is not encrypted ([§5.3](#53-behaviour) rule 2); in the next major version the driver's default mode `prefer` applies instead ([§14](#14-planned-changes)). Without `options`, the driver's default mode `prefer` applies. With `PREFER` and `ALLOW`, the connection is unencrypted when the server does not support encryption, or, for `ALLOW`, when the server accepts unencrypted connections. With `PREFER`, `ALLOW` and `REQUIRE`, the server certificate is not verified, so the connection is not protected against an attacker who can intercept it. Setting `ssl.mode` explicitly to `VERIFY_CA` verifies the certificate chain, and `VERIFY_FULL` also the host name.
 4. With `username` `()`, the driver connects as the operating system user that runs the program ([§3.2](#32-configuration)).
 5. `password`, the private key password and the key store password are passed to the driver as data source properties; they do not appear in the metric tags ([§11.2](#112-metric-tags)), but `host`, `port` and `database` do.
@@ -919,7 +928,6 @@ This section is informative. It lists behaviour changes planned for the next maj
 |---|---|---|---|---|
 | TLS when `options` is given without `ssl` | [§5.3](#53-behaviour) rule 2 | `sslmode` `DISABLE`. | The driver's default mode `prefer` applies, as when `options` is `()`. | Give `ssl: {mode: postgresql:DISABLE}`. |
 | Generated keys only for `INSERT` and `MERGE` | [§3.5](#35-operations) rules 2 and 3, [§4.2](#42-configuration) | `generatedKeysMode` defaults to `sql:ALL_STATEMENTS`: generated keys are requested for every statement except DDL, so `UPDATE` and `DELETE` set `lastInsertId` to the first column of the first affected row. | `generatedKeysMode` defaults to `sql:INSERT_ONLY`: generated keys are requested only for the statements of [SQL §10.4](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#104-generated-keys) rule 7; other statements give a `lastInsertId` of `()`. | Set `generatedKeysMode: sql:ALL_STATEMENTS`, or read the values of updated or deleted rows with `query` and a `RETURNING` clause. |
-| Rejection of URL syntax in `host` and `database` | [§3.4](#34-connection-url) rules 5 and 6 | Inserted into the URL as given, with a warning at initialization. | The initializer returns an `sql:ApplicationError` when `host` or `database` contains a character of [§3.4](#34-connection-url) rule 6. | None; use the options of [§4](#4-connection-options) for driver properties. |
 | Error for an unparsable geometric string | [§7.3](#73-typed-value-classes) rule 1 | `sql:DatabaseError`. | `sql:ConversionError`. | Handle `sql:Error`, which covers both. |
 | `time:Civil` without offset in a `tstzrange` | [§7.3](#73-typed-value-classes) rule 5 | Interpreted as UTC. | Interpreted in the session time zone, as a `time:Civil` bound directly ([§8.5](#85-time-zones) rule 4). | Give the bound an explicit `utcOffset`, such as `{hours: 0}`. |
 | Zoned reading of `timetz` and `timestamptz` | [§8.3](#83-postgresql-column-types), [§8.5](#85-time-zones) rules 2 and 3 | Read as `TIME` and `TIMESTAMP` values in the JVM default time zone, without `utcOffset`. | Read with the zoned rows of [SQL §7.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#76-column-conversion) (`TIME_WITH_TIMEZONE`, `TIMESTAMP_WITH_TIMEZONE`), with the value's offset. | Read `timestamptz` into `time:Utc`, or convert the value in SQL, for example with `AT TIME ZONE`. |
