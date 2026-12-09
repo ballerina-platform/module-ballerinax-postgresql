@@ -488,7 +488,7 @@ Each class holds its value in the field `value`; its initializer's argument defa
 | `postgresql:JsonValue` | `json`, `string` | `json` | See rule 6. |
 | `postgresql:JsonBinaryValue` | `json`, `string` | `jsonb` | See rule 6. |
 | `postgresql:PGBitValue` | `boolean`, `string` | `bit` | `true` as `1`, `false` as `0`; a `string` as given. |
-| `postgresql:MoneyValue` | `decimal`, `float`, `string` | `money` | A `decimal` exactly, as a `numeric` value; a `float` as a 64-bit floating-point number; each rounded by the server to the precision of the currency. A `string` in the text form of `money`, such as `"$12.34"`. |
+| `postgresql:MoneyValue` | `decimal`, `float`, `string` | `money` | A `decimal` exactly, as a `money` value; a `float` as a 64-bit floating-point number; each rounded by the server to the precision of the currency. A `string` in the text form of `money`, such as `"$12.34"`. |
 | `postgresql:PGXmlValue` | `string`, `xml` | `xml` | A `string` as given, an `xml` value as its serialization. |
 | `postgresql:CustomTypeValue` | `postgresql:CustomValueRecord` | the composite type named `sqlTypeName` | See rule 7. |
 | `postgresql:EnumValue` | `postgresql:EnumRecord` | the enumerated type named `sqlTypeName` | See rule 8. |
