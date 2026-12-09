@@ -244,8 +244,12 @@ public class ConversionHelperUtils {
             throw new ConversionError("Cannot convert the money value '" + text + "' to a number.");
         }
         int fractionDigits = lastSeparator < 0 ? 0 : digits.length() - lastSeparator;
-        boolean decimalSeparator = lastSeparator >= 0 && (mixedSeparators
-                || (separatorCount == 1 && !(separator == ',' && fractionDigits == 3)));
+        if (!mixedSeparators && separatorCount == 1 && fractionDigits == 3) {
+            // One separator before three digits is a decimal or a group separator, depending on lc_monetary.
+            throw new ConversionError("The money value '" + text + "' is ambiguous under lc_monetary; "
+                    + "cast it to numeric in the query.");
+        }
+        boolean decimalSeparator = lastSeparator >= 0 && (mixedSeparators || separatorCount == 1);
         BigDecimal amount = new BigDecimal(new BigInteger(digits.toString()), decimalSeparator ? fractionDigits : 0);
         return negative ? amount.negate() : amount;
     }

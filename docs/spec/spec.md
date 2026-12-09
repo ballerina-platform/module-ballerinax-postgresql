@@ -602,7 +602,7 @@ The driver reports the following JDBC types for PostgreSQL column types; the con
 | Arrays | `ARRAY` | [SQL §7.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#76-column-conversion) rule 3, and see the next rows. |
 | Arrays of the geometric, `interval` and range types | `ARRAY` | An array of the value records of [§8.4](#84-postgresql-record-targets), also as the default type. For `tsrange` and `tstzrange`, the elements are `postgresql:TimestampCivilRange` or `postgresql:TimestamptzCivilRange` records when the target type refers to that record type, and `postgresql:TimestampRange` or `postgresql:TimestamptzRange` records otherwise, also as the default type; for `daterange`, they are `postgresql:DateRange` records when the target type refers to `postgresql:DateRange`, and `postgresql:DateRecordRange` records otherwise, also as the default type. |
 | Arrays of the types of the `OTHER` row above, and of `json`, `jsonb`, `xml` and enumerated types | `ARRAY` | An array of `string` values, also for a `json[]` target. |
-| `money[]` | `ARRAY` | An array of `float` values, also as the default type. |
+| `money[]` | `ARRAY` | An array of `float` values, also as the default type. Each element is parsed from its text form, which depends on the session's `lc_monetary`. An element whose only separator is followed by exactly three digits, such as `1.234` or `1,234`, can be a decimal or a group separator, and results in an `sql:ConversionError`; casting the column to `numeric[]` in the query avoids this. |
 
 The JDBC type reported for a PostgreSQL type is driver-defined; the table states it for pgjdbc 42.
 
