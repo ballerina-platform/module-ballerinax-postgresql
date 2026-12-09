@@ -56,6 +56,6 @@ public class GetTargetAnalysisTest {
 
         Assert.assertEquals(errors.size(), 1, errors.toString());
         Assert.assertEquals(errors.get(0).diagnosticInfo().code(), POSTGRESQL_204.getCode());
-        Assert.assertEquals(errors.get(0).location().lineRange().startLine().line(), 47);
+        Assert.assertEquals(errors.get(0).location().lineRange().startLine().line(), 48);
     }
 }

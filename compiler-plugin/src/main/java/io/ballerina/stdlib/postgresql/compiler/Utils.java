@@ -342,7 +342,8 @@ public class Utils {
                 return new DiagnosticInfo(POSTGRESQL_201.getCode(), POSTGRESQL_201.getMessage(),
                         POSTGRESQL_201.getSeverity());
             case Constants.OutParameter.PGBIT:
-                if (requestedReturnType == TypeDescKind.STRING || requestedReturnType == TypeDescKind.BOOLEAN) {
+                if (requestedReturnType == TypeDescKind.STRING || requestedReturnType == TypeDescKind.BOOLEAN ||
+                        requestedReturnType == TypeDescKind.INT) {
                     return null;
                 }
                 return new DiagnosticInfo(POSTGRESQL_201.getCode(), POSTGRESQL_201.getMessage(),

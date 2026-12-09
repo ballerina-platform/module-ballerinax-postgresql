@@ -39,6 +39,7 @@ public function main() returns error? {
     postgresql:PGBitOutParameter bitOut = new;
     boolean bitVal = check bitOut.get(boolean);
     string bitStr = check bitOut.get(string);
+    int bitInt = check bitOut.get(int);
 
     typedesc<string> stringType = string;
     postgresql:InetOutParameter inetOut = new;
