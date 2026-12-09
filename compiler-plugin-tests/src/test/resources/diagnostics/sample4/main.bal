@@ -29,4 +29,9 @@ public function main() returns error? {
 
     postgresql:PGXmlOutParameter xmlOut = new();
     intVal = check xmlOut.get(int);
+
+    postgresql:ByteaOutParameter byteaOut = new();
+    byte[] byteVal = check byteaOut.get(byte[]);
+    string byteaString = check byteaOut.get(string);
+    int[] intArrayVal = check byteaOut.get(int[]);
 }

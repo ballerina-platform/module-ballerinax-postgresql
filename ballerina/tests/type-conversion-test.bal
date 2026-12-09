@@ -208,6 +208,17 @@ function testTsRangeCivilOffset() returns error? {
 @test:Config {
     groups: ["type-conversion"]
 }
+function testUnboundedRangeBind() returns error? {
+    Client dbClient = check new (host, user, password, executeDb, port);
+    TsRangeValue range = new ({lower: "", upper: "2027-01-01 00:00:00"});
+    string result = check dbClient->queryRow(`SELECT ${range}::text AS v`);
+    check dbClient.close();
+    test:assertEquals(result, "(,\"2027-01-01 00:00:00\")");
+}
+
+@test:Config {
+    groups: ["type-conversion"]
+}
 function testEmptyAndUnboundedRangeRead() returns error? {
     Client dbClient = check new (host, user, password, executeDb, port);
     record {|IntegerRange v;|}|error emptyRange = dbClient->queryRow(`SELECT 'empty'::int4range AS v`);

@@ -59,6 +59,7 @@ import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.
 import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.POSTGRESQL_202;
 import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.POSTGRESQL_203;
 import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.POSTGRESQL_204;
+import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.POSTGRESQL_205;
 
 /**
  * Utils class.
@@ -303,16 +304,18 @@ public class Utils {
         return value.replaceAll(UNNECESSARY_CHARS_REGEX, "");
     }
 
-    public static DiagnosticInfo addDiagnosticsForInvalidTypes(String objectName, TypeDescKind requestedReturnType) {
+    public static DiagnosticInfo addDiagnosticsForInvalidTypes(String objectName, TypeDescKind requestedReturnType,
+                                                               TypeDescKind requestedElementType) {
         // todo: Have to validate for InOutParameter as well
         if (!objectName.endsWith("OutParameter")) {
             return null;
         }
-        return addDiagnosticsForInvalidOutParamReturnType(objectName, requestedReturnType);
+        return addDiagnosticsForInvalidOutParamReturnType(objectName, requestedReturnType, requestedElementType);
     }
 
     public static DiagnosticInfo addDiagnosticsForInvalidOutParamReturnType(String outParameterName,
-                                                                            TypeDescKind requestedReturnType) {
+                                                                            TypeDescKind requestedReturnType,
+                                                                            TypeDescKind requestedElementType) {
         switch(outParameterName) {
             case Constants.OutParameter.INET:
             case Constants.OutParameter.CIDR:
@@ -371,12 +374,12 @@ public class Utils {
                 return new DiagnosticInfo(POSTGRESQL_203.getCode(), POSTGRESQL_203.getMessage(),
                         POSTGRESQL_203.getSeverity());
             case Constants.OutParameter.BINARY:
-                if (requestedReturnType == TypeDescKind.ARRAY ||
+                if ((requestedReturnType == TypeDescKind.ARRAY && requestedElementType == TypeDescKind.BYTE) ||
                         requestedReturnType == TypeDescKind.STRING) {
                     return null;
                 }
-                return new DiagnosticInfo(POSTGRESQL_201.getCode(), POSTGRESQL_201.getMessage(),
-                        POSTGRESQL_201.getSeverity());
+                return new DiagnosticInfo(POSTGRESQL_205.getCode(), POSTGRESQL_205.getMessage(),
+                        POSTGRESQL_205.getSeverity());
             case Constants.OutParameter.XML:
                 if (requestedReturnType == TypeDescKind.XML ||
                         requestedReturnType == TypeDescKind.STRING) {

@@ -99,8 +99,13 @@ public class ConversionHelperUtils {
     }
 
     public static String setRange(String upper, String lower, boolean upperInclusive, boolean lowerInclusive) {
-        return (lowerInclusive ? "[" : "(") + quoteLiteralElement(lower) + "," + quoteLiteralElement(upper)
+        return (lowerInclusive ? "[" : "(") + quoteRangeBound(lower) + "," + quoteRangeBound(upper)
                 + (upperInclusive ? "]" : ")");
+    }
+
+    private static String quoteRangeBound(String bound) {
+        // An omitted bound stays unquoted, so that it marks an unbounded side; "" would be an empty value.
+        return bound.isEmpty() ? bound : quoteLiteralElement(bound);
     }
 
     public static HashMap<String, Object> convertRangeToMap(Object value) throws ConversionError {
