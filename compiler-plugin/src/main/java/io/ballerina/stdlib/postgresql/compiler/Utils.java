@@ -59,6 +59,7 @@ import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.
 import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.POSTGRESQL_202;
 import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.POSTGRESQL_203;
 import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.POSTGRESQL_204;
+import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.POSTGRESQL_206;
 
 /**
  * Utils class.
@@ -346,8 +347,8 @@ public class Utils {
                         requestedReturnType == TypeDescKind.INT) {
                     return null;
                 }
-                return new DiagnosticInfo(POSTGRESQL_201.getCode(), POSTGRESQL_201.getMessage(),
-                        POSTGRESQL_201.getSeverity());
+                return new DiagnosticInfo(POSTGRESQL_206.getCode(), POSTGRESQL_206.getMessage(),
+                        POSTGRESQL_206.getSeverity());
             case Constants.OutParameter.POINT:
             case Constants.OutParameter.LINE:
             case Constants.OutParameter.LSEG:

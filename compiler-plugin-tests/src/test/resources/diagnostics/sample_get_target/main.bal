@@ -47,4 +47,6 @@ public function main() returns error? {
 
     postgresql:PGXmlOutParameter invalidXmlOut = new;
     int invalidVal = check invalidXmlOut.get(Int);
+
+    decimal invalidBit = check bitOut.get(decimal);
 }

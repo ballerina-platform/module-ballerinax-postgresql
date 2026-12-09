@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.POSTGRESQL_204;
+import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.POSTGRESQL_206;
 
 /**
  * Tests the target type analysis of the OutParameter get method.
@@ -54,8 +55,10 @@ public class GetTargetAnalysisTest {
                 .filter(r -> r.diagnosticInfo().severity().equals(DiagnosticSeverity.ERROR))
                 .collect(Collectors.toList());
 
-        Assert.assertEquals(errors.size(), 1, errors.toString());
+        Assert.assertEquals(errors.size(), 2, errors.toString());
         Assert.assertEquals(errors.get(0).diagnosticInfo().code(), POSTGRESQL_204.getCode());
         Assert.assertEquals(errors.get(0).location().lineRange().startLine().line(), 48);
+        Assert.assertEquals(errors.get(1).diagnosticInfo().code(), POSTGRESQL_206.getCode());
+        Assert.assertEquals(errors.get(1).diagnosticInfo().messageFormat(), POSTGRESQL_206.getMessage());
     }
 }
