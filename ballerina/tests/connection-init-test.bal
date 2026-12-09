@@ -135,6 +135,34 @@ function testWithOptions2() returns error? {
 @test:Config {
     groups: ["connection", "connection-init"]
 }
+function testWithCacheCountOptionsOnly() returns error? {
+    Options options = {
+        cachedMetadataFieldsCount: 65536,
+        preparedStatementCacheQueries: 256
+    };
+    Client dbClient = check new (username = user, password = password, database = connectDB,
+        port = port, options = options);
+    error? exitCode = dbClient.close();
+    test:assertExactEquals(exitCode, (), "Initialising connection with cache count options only fails.");
+}
+
+@test:Config {
+    groups: ["connection", "connection-init"]
+}
+function testWithCacheSizeOptionsOnly() returns error? {
+    Options options = {
+        cachedMetadataFieldSize: 5,
+        preparedStatementCacheSize: 5
+    };
+    Client dbClient = check new (username = user, password = password, database = connectDB,
+        port = port, options = options);
+    error? exitCode = dbClient.close();
+    test:assertExactEquals(exitCode, (), "Initialising connection with cache size options only fails.");
+}
+
+@test:Config {
+    groups: ["connection", "connection-init"]
+}
 function testWithConnectionPool() returns error? {
     sql:ConnectionPool connectionPool = {
         maxOpenConnections: 25
