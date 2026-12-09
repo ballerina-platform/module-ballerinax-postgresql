@@ -87,11 +87,15 @@ public class MethodAnalyzer implements AnalysisTask<SyntaxNodeAnalysisContext> {
             return;
         }
         Optional<Symbol> typeDescriptionArgument = ctx.semanticModel().symbol(node.arguments().get(0));
-        if (typeDescriptionArgument.isEmpty()) {
+        if (typeDescriptionArgument.isEmpty()
+                || !(typeDescriptionArgument.get() instanceof TypeSymbol argumentTypeSymbol)) {
             return;
         }
-        TypeSymbol argumentTypeSymbol = ((TypeSymbol) typeDescriptionArgument.get());
-        TypeDescKind argTypeKind = argumentTypeSymbol.typeKind();
+        TypeSymbol referredTypeSymbol = argumentTypeSymbol;
+        while (referredTypeSymbol.typeKind() == TypeDescKind.TYPE_REFERENCE) {
+            referredTypeSymbol = ((TypeReferenceTypeSymbol) referredTypeSymbol).typeDescriptor();
+        }
+        TypeDescKind argTypeKind = referredTypeSymbol.typeKind();
         DiagnosticInfo diagnosticsForInvalidTypes = Utils.addDiagnosticsForInvalidTypes(objectName, argTypeKind);
         if (diagnosticsForInvalidTypes != null) {
             ctx.reportDiagnostic(DiagnosticFactory.createDiagnostic(diagnosticsForInvalidTypes,

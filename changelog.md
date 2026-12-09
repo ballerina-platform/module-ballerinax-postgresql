@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - [Support XA transactions through the `useXADatasource` client option](https://github.com/ballerina-platform/ballerina-library/issues/10016)
 
+### Fixed
+- [Fix the compiler plugin rejecting named types passed to `get` of OUT parameters](https://github.com/ballerina-platform/ballerina-library/issues/9962)
+
 ## [1.19.2] - 2026-11-27
 
 ### Fixed
