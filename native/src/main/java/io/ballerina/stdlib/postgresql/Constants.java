@@ -63,6 +63,7 @@ public final class Constants {
         public static final BString TCP_KEEP_ALIVE = StringUtils.fromString("keepAliveTcpProbe");
         public static final BString BINARY_TRANSFER = StringUtils.fromString("binaryTransfer");
         public static final BString CURRENT_SCHEMA = StringUtils.fromString("currentSchema");
+        public static final BString USE_XA_DATASOURCE = StringUtils.fromString("useXADatasource");
     }
     /**
      * Constants for ssl configuration.
@@ -445,6 +446,8 @@ public final class Constants {
      * Other Constants.
      */
     public static final String POSTGRESQL_DATASOURCE_NAME = "org.postgresql.ds.PGSimpleDataSource";
+    public static final String POSTGRESQL_XA_DATASOURCE_NAME =
+            "io.ballerina.stdlib.postgresql.datasource.PostgreSQLXADataSource";
     public static final String POOL_CONNECT_TIMEOUT = "ConnectionTimeout";
     public static final String CUSTOM_RESULT_ITERATOR_OBJECT = "CustomResultIterator";
     public static final String JDBC_URL = "jdbc:postgresql://";

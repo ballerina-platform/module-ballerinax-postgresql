@@ -67,6 +67,9 @@ public class ClientProcessorUtils {
         }
         BMap connectionPool = clientConfig.getMapValue(Constants.ClientConfiguration.CONNECTION_POOL_OPTIONS);
         String datasourceName = Constants.POSTGRESQL_DATASOURCE_NAME;
+        if (options != null && options.getBooleanValue(Constants.Options.USE_XA_DATASOURCE)) {
+            datasourceName = Constants.POSTGRESQL_XA_DATASOURCE_NAME;
+        }
         String host = clientConfig.getStringValue(Constants.ClientConfiguration.HOST).getValue();
         Map<String, String> metricsTags = new HashMap<>();
         metricsTags.put(ObservabilityUtils.TAG_DB_HOST, host);
