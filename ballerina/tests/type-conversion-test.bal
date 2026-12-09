@@ -281,6 +281,19 @@ function testBitStringColumnRead() returns error? {
 @test:Config {
     groups: ["type-conversion"]
 }
+function testBitStringDefaultType() returns error? {
+    Client dbClient = check new (host, user, password, executeDb, port);
+    record {} row = check dbClient->queryRow(`SELECT 1 AS id, B'10101'::bit(5) AS bits, B'1'::bit(1) AS flag`);
+    stream<record {}, sql:Error?> rows = dbClient->query(`SELECT B'10101'::bit(5) AS bits`);
+    record {}[] streamed = check from record {} r in rows select r;
+    check dbClient.close();
+    test:assertEquals(row, {id: 1, bits: "10101", flag: true});
+    test:assertEquals(streamed, [{bits: "10101"}]);
+}
+
+@test:Config {
+    groups: ["type-conversion"]
+}
 function testByteaAndXmlOutParameters() returns error? {
     ByteaOutParameter byteaOut = new ();
     PGXmlOutParameter xmlOut = new ();

@@ -570,6 +570,15 @@ public class PostgresResultParameterProcessor extends DefaultResultParameterProc
     }
 
     @Override
+    public Type getDefaultType(ResultSetMetaData metaData, int columnIndex) throws SQLException {
+        if (Constants.PGtypes.PGBIT.equals(metaData.getColumnTypeName(columnIndex))
+                && metaData.getPrecision(columnIndex) > 1) {
+            return PredefinedTypes.TYPE_STRING;
+        }
+        return super.getDefaultType(metaData, columnIndex);
+    }
+
+    @Override
     public Object processBooleanResult(ResultSet resultSet, int columnIndex, int sqlType, Type ballerinaType)
             throws DataError, SQLException {
         ResultSetMetaData metaData = resultSet.getMetaData();
