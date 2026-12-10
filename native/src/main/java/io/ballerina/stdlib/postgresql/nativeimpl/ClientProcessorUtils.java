@@ -18,6 +18,7 @@
 
 package io.ballerina.stdlib.postgresql.nativeimpl;
 
+import io.ballerina.runtime.api.values.BError;
 import io.ballerina.runtime.api.values.BMap;
 import io.ballerina.runtime.api.values.BObject;
 import io.ballerina.runtime.api.values.BString;
@@ -58,6 +59,10 @@ public class ClientProcessorUtils {
         BMap properties = null;
         Properties poolProperties = null;
         if (options != null) {
+            BError propertyNamesError = Utils.checkPropertyNames(options);
+            if (propertyNamesError != null) {
+                return propertyNamesError;
+            }
             properties = Utils.generateOptionsMap(options);
             Object connectTimeout = properties.get(Constants.DatabaseProps.CONNECT_TIMEOUT);
             if (connectTimeout != null) {

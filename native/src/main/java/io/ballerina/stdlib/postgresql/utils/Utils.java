@@ -19,11 +19,14 @@ package io.ballerina.stdlib.postgresql.utils;
 
 import io.ballerina.runtime.api.creators.ValueCreator;
 import io.ballerina.runtime.api.values.BDecimal;
+import io.ballerina.runtime.api.values.BError;
 import io.ballerina.runtime.api.values.BMap;
 import io.ballerina.runtime.api.values.BString;
 import io.ballerina.stdlib.postgresql.Constants;
+import io.ballerina.stdlib.sql.utils.ErrorGenerator;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -54,6 +57,29 @@ public class Utils {
 
     private static Map.Entry<String, BString> typedOption(BString property, BString option) {
         return Map.entry(property.getValue().toLowerCase(Locale.ROOT), option);
+    }
+
+    /**
+     * Checks that no two entries of the `properties` option have names that are equal ignoring case.
+     *
+     * @param clientOptions the options of the client
+     * @return an `sql:ApplicationError`, or `null` when the names are distinct
+     */
+    public static BError checkPropertyNames(BMap clientOptions) {
+        BMap<BString, Object> userProperties = clientOptions.getMapValue(Constants.Options.PROPERTIES);
+        if (userProperties == null) {
+            return null;
+        }
+        Map<String, String> names = new HashMap<>();
+        for (BString name : userProperties.getKeys()) {
+            String previous = names.putIfAbsent(name.getValue().toLowerCase(Locale.ROOT), name.getValue());
+            if (previous != null) {
+                // Either entry would win by map order, which map equality ignores.
+                return ErrorGenerator.getSQLApplicationError("The properties entries '" + previous + "' and '"
+                        + name.getValue() + "' have names that are equal ignoring case.");
+            }
+        }
+        return null;
     }
 
     private static void addUserProperties(BMap postgresqlOptions, BMap<BString, Object> options) {
