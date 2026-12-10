@@ -31,7 +31,9 @@ public function main() returns error? {
     intVal = check xmlOut.get(int);
 
     postgresql:ByteaOutParameter byteaOut = new();
-    byte[] byteVal = check byteaOut.get(byte[]);
+    byte[] byteVal = check byteaOut.get();
     string byteaString = check byteaOut.get(string);
-    int[] intArrayVal = check byteaOut.get(int[]);
+    IntArray intArrayVal = check byteaOut.get(IntArray);
 }
+
+type IntArray int[];
