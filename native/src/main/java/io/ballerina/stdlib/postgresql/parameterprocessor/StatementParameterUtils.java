@@ -292,8 +292,6 @@ public class StatementParameterUtils {
                 return ConverterUtils.convertJsonbArray(value);
             case Constants.PGTypeNames.JSON_PATH:
                 return ConverterUtils.convertJsonPathArray(value);
-            case Constants.PGTypeNames.MONEY:
-                return ConverterUtils.convertMoneyArray(value);
             case Constants.PGTypeNames.PGLSN:
                 return ConverterUtils.convertPglsnArray(value);
             default:
@@ -626,7 +624,7 @@ public class StatementParameterUtils {
         if (value == null) {
             preparedStatement.setObject(index, null);
         } else {
-            Object object = ConverterUtils.convertMoney(value);
+            Object object = ConverterUtils.convertMoney(value, preparedStatement.getConnection());
             preparedStatement.setObject(index, object);
         }
     }
@@ -948,7 +946,7 @@ public class StatementParameterUtils {
 
     protected static void setMoneyArray(Connection conn, PreparedStatement preparedStatement, int index, Object value)
             throws SQLException, DataError {
-        setPreparedStatement(conn, preparedStatement, index, ConverterUtils.convertMoneyArray(value));
+        setPreparedStatement(conn, preparedStatement, index, ConverterUtils.convertMoneyArray(value, conn));
     }
 
     protected static void setPreparedStatement(Connection conn, PreparedStatement preparedStatement, int index,

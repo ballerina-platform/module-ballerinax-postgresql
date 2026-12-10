@@ -275,6 +275,91 @@ function testMoneyArrayRead() returns error? {
     test:assertEquals(openRow, {v: [12.34]});
 }
 
+type MoneyTextRow record {|
+    string v;
+|};
+
+@test:Config {
+    groups: ["type-conversion"]
+}
+function testMoneyAmountsFromOneThousand() returns error? {
+    Client dbClient = check new (host, user, password, executeDb, port);
+    MoneyValue[] values = [new (1234.56d), new (1234.56), new ("1234.56"), new ("$1,234.56")];
+    foreach int i in 0 ..< values.length() {
+        MoneyValue value = values[i];
+        _ = check dbClient->execute(`INSERT INTO TcMoney VALUES (${20 + i}, ${value})`);
+    }
+    string[] stored = check from MoneyTextRow r in dbClient->query(
+            `SELECT money_type::numeric::text AS v FROM TcMoney WHERE row_id BETWEEN 20 AND 23 ORDER BY row_id`, MoneyTextRow)
+        select r.v;
+    float floatValue = check dbClient->queryRow(`SELECT money_type FROM TcMoney WHERE row_id = 20`);
+    string stringValue = check dbClient->queryRow(`SELECT money_type FROM TcMoney WHERE row_id = 20`);
+    record {} openRow = check dbClient->queryRow(`SELECT money_type FROM TcMoney WHERE row_id = 20`);
+    check dbClient.close();
+    test:assertEquals(stored, ["1234.56", "1234.56", "1234.56", "1234.56"]);
+    test:assertEquals(floatValue, 1234.56);
+    test:assertEquals(stringValue, "1234.56");
+    test:assertEquals(openRow, {money_type: 1234.56});
+}
+
+@test:Config {
+    groups: ["type-conversion"]
+}
+function testMoneyNonFiniteFloat() returns error? {
+    Client dbClient = check new (host, user, password, executeDb, port);
+    MoneyValue money = new (float:NaN);
+    sql:ExecutionResult|sql:Error result = dbClient->execute(`INSERT INTO TcMoney VALUES (24, ${money})`);
+    check dbClient.close();
+    test:assertTrue(result is sql:Error, "Expected an error for a NaN money value");
+}
+
+@test:Config {
+    groups: ["type-conversion"]
+}
+function testMoneyLocale() returns error? {
+    Client dbClient = check new (host, user, password, executeDb, port, {moneyLocale: "de_DE.UTF-8"});
+    MoneyValue amount = new (1234.56d);
+    MoneyValue plain = new ("7.5");
+    MoneyValue localText = new ("12,34 €");
+    _ = check dbClient->execute(`INSERT INTO TcMoney VALUES (30, ${amount}), (31, ${plain}), (32, ${localText})`);
+    string[] stored = check from MoneyTextRow r in dbClient->query(
+            `SELECT money_type::numeric::text AS v FROM TcMoney WHERE row_id BETWEEN 30 AND 32 ORDER BY row_id`, MoneyTextRow)
+        select r.v;
+    string serverText = check dbClient->queryRow(`SELECT money_type::text FROM TcMoney WHERE row_id = 30`);
+    float floatValue = check dbClient->queryRow(`SELECT money_type FROM TcMoney WHERE row_id = 30`);
+    string stringValue = check dbClient->queryRow(`SELECT money_type FROM TcMoney WHERE row_id = 30`);
+    int matches = check dbClient->queryRow(`SELECT count(*) FROM TcMoney WHERE row_id = 30 AND money_type = ${amount}`);
+    MoneyArrayValue array = new ([1234.56d, 7.5d]);
+    record {|float[] v;|} arrayValue = check dbClient->queryRow(`SELECT ${array} AS v`);
+    check dbClient.close();
+    test:assertEquals(stored, ["1234.56", "7.50", "12.34"]);
+    test:assertTrue(serverText.startsWith("1.234,56"), "Unexpected server text: " + serverText);
+    test:assertEquals(floatValue, 1234.56);
+    test:assertEquals(stringValue, "1234.56");
+    test:assertEquals(matches, 1);
+    test:assertEquals(arrayValue.v, [1234.56, 7.5]);
+}
+
+@test:Config {
+    groups: ["type-conversion"]
+}
+function testMoneyLocaleWithoutFraction() returns error? {
+    Client dbClient = check new (host, user, password, executeDb, port, {moneyLocale: "ja_JP.UTF-8"});
+    MoneyValue amount = new (1234567.5d);
+    _ = check dbClient->execute(`INSERT INTO TcMoney VALUES (33, ${amount})`);
+    string stringValue = check dbClient->queryRow(`SELECT money_type FROM TcMoney WHERE row_id = 33`);
+    check dbClient.close();
+    test:assertEquals(stringValue, "1234568");
+}
+
+@test:Config {
+    groups: ["type-conversion"]
+}
+function testUnknownMoneyLocale() {
+    Client|sql:Error dbClient = new (host, user, password, executeDb, port, {moneyLocale: "xx_XX.UTF-8"});
+    test:assertTrue(dbClient is sql:Error, "Expected an error for a locale the server does not have");
+}
+
 @test:Config {
     groups: ["type-conversion"]
 }

@@ -29,9 +29,9 @@ import io.ballerina.runtime.api.utils.XmlUtils;
 import io.ballerina.runtime.api.values.BArray;
 import io.ballerina.runtime.api.values.BObject;
 import io.ballerina.stdlib.postgresql.Constants;
-import io.ballerina.stdlib.postgresql.utils.ConversionHelperUtils;
 import io.ballerina.stdlib.postgresql.utils.ConverterUtils;
 import io.ballerina.stdlib.postgresql.utils.ModuleUtils;
+import io.ballerina.stdlib.postgresql.utils.MoneyFormat;
 import io.ballerina.stdlib.sql.exception.DataError;
 import io.ballerina.stdlib.sql.exception.TypeMismatchError;
 import io.ballerina.stdlib.sql.exception.UnsupportedTypeError;
@@ -39,6 +39,7 @@ import io.ballerina.stdlib.sql.parameterprocessor.DefaultResultParameterProcesso
 import io.ballerina.stdlib.sql.utils.PrimitiveTypeColumnDefinition;
 import io.ballerina.stdlib.sql.utils.Utils;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.sql.Array;
 import java.sql.CallableStatement;
@@ -522,14 +523,15 @@ public class PostgresResultParameterProcessor extends DefaultResultParameterProc
             return super.convertArray(array, sqlType, type);
         }
         Utils.validatedInvalidFieldAssignment(sqlType, type, "SQL Array");
-        // The driver parses money elements as double and fails on the currency symbol, so read the text.
+        // The driver parses money elements as US-format numbers, so read the text in the session's format.
         List<Double> elements = new ArrayList<>();
         boolean containsNull = false;
         try (ResultSet elementResultSet = array.getResultSet()) {
+            MoneyFormat format = MoneyFormat.of(elementResultSet.getStatement().getConnection());
             while (elementResultSet.next()) {
                 String text = elementResultSet.getString(2);
                 containsNull |= text == null;
-                elements.add(text == null ? null : ConversionHelperUtils.parseMoney(text).doubleValue());
+                elements.add(text == null ? null : format.parse(text).doubleValue());
             }
         }
         if (elements.stream().allMatch(Objects::isNull)) {
@@ -576,6 +578,24 @@ public class PostgresResultParameterProcessor extends DefaultResultParameterProc
             return PredefinedTypes.TYPE_STRING;
         }
         return super.getDefaultType(metaData, columnIndex);
+    }
+
+    @Override
+    public Object processDoubleResult(ResultSet resultSet, int columnIndex, int sqlType, Type ballerinaType)
+            throws DataError, SQLException {
+        if (!Constants.PGtypes.MONEY.equals(resultSet.getMetaData().getColumnTypeName(columnIndex))) {
+            return super.processDoubleResult(resultSet, columnIndex, sqlType, ballerinaType);
+        }
+        // The driver parses money as a US-format number, so read the text in the session's format.
+        String text = resultSet.getString(columnIndex);
+        if (text == null) {
+            return convertDouble(0, sqlType, ballerinaType, true);
+        }
+        BigDecimal amount = MoneyFormat.of(resultSet.getStatement().getConnection()).parse(text);
+        if (ballerinaType.getTag() == TypeTags.STRING_TAG) {
+            return fromString(amount.toPlainString());
+        }
+        return convertDouble(amount.doubleValue(), sqlType, ballerinaType, false);
     }
 
     @Override

@@ -41,15 +41,16 @@ import org.postgresql.geometric.PGpoint;
 import org.postgresql.geometric.PGpolygon;
 import org.postgresql.jdbc.PgArray;
 import org.postgresql.util.PGInterval;
-import org.postgresql.util.PGmoney;
 import org.postgresql.util.PGobject;
 
 import java.math.BigDecimal;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.DateTimeException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import static io.ballerina.runtime.api.utils.StringUtils.fromString;
 
@@ -59,6 +60,7 @@ import static io.ballerina.runtime.api.utils.StringUtils.fromString;
 
 public class ConverterUtils {
 
+    private static final Pattern PLAIN_DECIMAL = Pattern.compile("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)");
     private static final String ERROR_MSG1 = "Unsupported Value: ";
     private static final String ERROR_MSG2 = " for type: ";
     private static final String ERROR_MSG3 = "You have to use postgresql:";
@@ -638,21 +640,28 @@ public class ConverterUtils {
         return setPGobject(Constants.PGtypes.PGBIT, stringValue);
     }
 
-    public static PGobject convertMoney(Object value) throws DataError, SQLException {
-        PGobject money;
+    public static PGobject convertMoney(Object value, Connection connection) throws DataError, SQLException {
+        BigDecimal amount;
         if (value instanceof BString) {
             String stringValue = value.toString();
-            money = setPGmoney(stringValue);
+            if (!PLAIN_DECIMAL.matcher(stringValue).matches()) {
+                // Any other text is in the session's own money format, which the server reads.
+                return setPGobject(Constants.PGtypes.MONEY, stringValue);
+            }
+            amount = new BigDecimal(stringValue);
         } else if (value instanceof BDecimal) {
-            money = setPGobject(Constants.PGtypes.MONEY, ((BDecimal) value).decimalValue().toPlainString());
+            amount = ((BDecimal) value).decimalValue();
         } else if (value instanceof Double) {
             double doubleValue = (Double) value;
-            money = setPGmoney(doubleValue);
+            if (Double.isNaN(doubleValue) || Double.isInfinite(doubleValue)) {
+                throw new ConversionError("The float value " + doubleValue + " cannot be converted to money.");
+            }
+            amount = BigDecimal.valueOf(doubleValue);
         } else {
             throw new TypeMismatchError("Money", TypeUtils.getType(value).getName(),
-                    new String[] {"string", "decimal", "double"});
+                    new String[] {"string", "decimal", "float"});
         }
-        return money;
+        return setPGobject(Constants.PGtypes.MONEY, MoneyFormat.of(connection).format(amount));
     }
 
     public static PGobject convertCustomType(Object value) throws SQLException, DataError {
@@ -1675,7 +1684,7 @@ public class ConverterUtils {
         return new Object[]{arrayData, Constants.ArrayTypes.JSONPATH};
     }
 
-    public static Object[] convertMoneyArray(Object value) throws DataError, SQLException {
+    public static Object[] convertMoneyArray(Object value, Connection connection) throws DataError, SQLException {
         int arrayLength = ((BArray) value).size();
         Object[] arrayData = new PGobject[arrayLength];
         Object arrayItem, innerValue;
@@ -1685,7 +1694,7 @@ public class ConverterUtils {
             if (innerValue == null) {
                 arrayData[i] = null;
             } else {
-                arrayData[i] = convertMoney(innerValue);
+                arrayData[i] = convertMoney(innerValue, connection);
             }
         }
         return new Object[]{arrayData, Constants.ArrayTypes.MONEY};
@@ -1868,22 +1877,6 @@ public class ConverterUtils {
         }
     }
     
-    private static PGmoney setPGmoney(double value) {
-        PGmoney money;
-        money = new PGmoney(value);
-        return money;
-    }
-
-    private static PGmoney setPGmoney(String value) throws SQLException {
-        PGmoney money;
-        try {
-            money = new PGmoney(value);
-        } catch (SQLException ex) {
-            throw new SQLException(ERROR_MSG1 + value + ERROR_MSG2 + "money");
-        }
-        return money;
-    }
-
     public static String getArrayType(java.sql.Array array)  throws SQLException {
         PgArray pgArray =  (PgArray) array;
         return pgArray.getBaseTypeName();

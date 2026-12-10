@@ -22,3 +22,5 @@ COPY keystore/server/root.crt /etc/postgresql/root.crt
 RUN chown -R postgres /etc/ssl
 RUN chmod -R 0600 /etc/ssl/server.key
 RUN chmod -R 0777 /etc/postgresql/root.crt
+
+RUN localedef -i de_DE -c -f UTF-8 de_DE.UTF-8 && localedef -i ja_JP -c -f UTF-8 ja_JP.UTF-8

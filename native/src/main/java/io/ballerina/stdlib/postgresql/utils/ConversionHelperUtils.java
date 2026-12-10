@@ -38,8 +38,6 @@ import io.ballerina.stdlib.time.util.TimeValueHandler;
 
 import java.io.Reader;
 import java.io.StringReader;
-import java.math.BigDecimal;
-import java.math.BigInteger;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -216,42 +214,6 @@ public class ConversionHelperUtils {
             return null;
         }
         return fromString(field.toString());
-    }
-
-    public static BigDecimal parseMoney(String text) throws ConversionError {
-        // The text of a money value depends on lc_monetary: a currency symbol, group separators and a
-        // locale-specific decimal separator; a negative amount has a minus sign or parentheses.
-        boolean negative = text.indexOf('-') >= 0 || text.indexOf('(') >= 0;
-        StringBuilder digits = new StringBuilder();
-        int lastSeparator = -1;
-        int separatorCount = 0;
-        char separator = 0;
-        boolean mixedSeparators = false;
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (Character.isDigit(c)) {
-                digits.append(c);
-            } else if (c == '.' || c == ',') {
-                if (separator != 0 && separator != c) {
-                    mixedSeparators = true;
-                }
-                separator = c;
-                separatorCount++;
-                lastSeparator = digits.length();
-            }
-        }
-        if (digits.length() == 0) {
-            throw new ConversionError("Cannot convert the money value '" + text + "' to a number.");
-        }
-        int fractionDigits = lastSeparator < 0 ? 0 : digits.length() - lastSeparator;
-        if (!mixedSeparators && separatorCount == 1 && fractionDigits == 3) {
-            // One separator before three digits is a decimal or a group separator, depending on lc_monetary.
-            throw new ConversionError("The money value '" + text + "' is ambiguous under lc_monetary; "
-                    + "cast it to numeric in the query.");
-        }
-        boolean decimalSeparator = lastSeparator >= 0 && (mixedSeparators || separatorCount == 1);
-        BigDecimal amount = new BigDecimal(new BigInteger(digits.toString()), decimalSeparator ? fractionDigits : 0);
-        return negative ? amount.negate() : amount;
     }
 
     public static Object getJson(String jsonString) throws ConversionError {

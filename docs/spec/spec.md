@@ -66,7 +66,8 @@ The released versions of the specification can be found under the relevant GitHu
     - [8.3. PostgreSQL column types](#83-postgresql-column-types)
     - [8.4. PostgreSQL record targets](#84-postgresql-record-targets)
     - [8.5. Time zones](#85-time-zones)
-    - [8.6. Errors](#86-errors)
+    - [8.6. Money values](#86-money-values)
+    - [8.7. Errors](#87-errors)
 - [9. Stored procedure calls](#9-stored-procedure-calls)
     - [9.1. Description](#91-description)
     - [9.2. Behaviour](#92-behaviour)
@@ -239,6 +240,7 @@ The URL is `jdbc:postgresql://db.example.com:5433/shop` ([§3.4](#34-connection-
 | `keepAliveTcpProbe` | `boolean` | absent | Whether TCP keep-alive probes are enabled. Absent means the driver's default, `false`. |
 | `binaryTransfer` | `boolean` | absent | Whether the driver uses the binary format for the values of the types that support it. Absent means the driver's default, `true`. |
 | `currentSchema` | `string` | absent | Schema search path of the connections, for example `"inventory"`, so that unqualified names are resolved in that schema. Absent means the server's default. `""` gives the connections an empty schema search path: only the system schemas are searched for unqualified names, and creating an object with an unqualified name results in an `sql:DatabaseError`. |
+| `moneyLocale` | `string` | absent | Locale of the text form of `money` values, such as `"de_DE.UTF-8"` or `"C"`, set as `lc_monetary` of every connection ([§8.6](#86-money-values)). It names a locale installed on the database server; its names depend on the server's operating system. Absent means the server's default for the database and user. |
 | `stringType` | `VARCHAR` or `UNSPECIFIED` | `VARCHAR` | How `string` values and the string forms of the character typed values are sent ([§6.3](#63-driver-defined-outcomes) rule 1). `UNSPECIFIED` sets the driver property `stringtype` to `unspecified`; `VARCHAR` sets no driver property. |
 | `generatedKeysMode` | `sql:GeneratedKeysMode` | `sql:ALL_STATEMENTS` | The statements for which generated keys are requested ([§3.5](#35-operations) rule 2). It sets no driver property and is not part of the pool key ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection) rule 7). |
 | `useXADatasource` | `boolean` | `false` | When `true`, the XA data source class is used ([§4.4](#44-xa-data-source)). It sets no driver property. |
@@ -254,7 +256,7 @@ The driver applies the timeouts in whole seconds; how a value with a fractional 
     3. `defaultRowFetchSize`: `rowFetchSize`, when it is greater than `0`.
     4. `databaseMetadataCacheFields`: `cachedMetadataFieldsCount`, and `databaseMetadataCacheFieldsMiB`: `cachedMetadataFieldSize`, each when its field is present and not negative.
     5. `prepareThreshold`: `preparedStatementThreshold`, `preparedStatementCacheQueries`: `preparedStatementCacheQueries`, and `preparedStatementCacheSizeMiB`: `preparedStatementCacheSize`, each when its field is present and not negative.
-    6. `tcpKeepAlive`: `keepAliveTcpProbe`, `binaryTransfer`: `binaryTransfer`, and `currentSchema`: `currentSchema`, each when its field is present.
+    6. `tcpKeepAlive`: `keepAliveTcpProbe`, `binaryTransfer`: `binaryTransfer`, and `currentSchema`: `currentSchema`, each when its field is present; and `options`: `-c lc_monetary=` followed by `moneyLocale`, with each space and `\` preceded by `\`, when `moneyLocale` is present.
     7. `stringtype`: `unspecified`, when `stringType` is `UNSPECIFIED`.
 3. The connector gives the pool no property of its own: the wait for a pool connection is set by the `connectionTimeout` field of the pool configuration alone ([SQL §4.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#47-pool-creation)), and no option makes client creation fail through the pool.
 4. No other driver property can be set through the client. The driver defaults apply to all others.
@@ -286,6 +288,7 @@ Rules 1 to 3 of [§3.6](#36-compile-time-validation) apply. The value `0` is acc
 
 - A failure caused by `socketTimeout` during an operation is a database error: the operation returns an `sql:DatabaseError` ([SQL §15.3](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#153-mapping)).
 - `currentSchema` applies to every statement of the client, including the statements of `call`.
+- `moneyLocale` applies to every statement of the client, including the text that the server produces for a `money` value, such as the result of `money_column::text`. A locale that the server does not have makes the verification connection fail ([§4.6](#46-errors) rule 2).
 
 ## 5. SSL/TLS
 
@@ -488,7 +491,7 @@ Each class holds its value in the field `value`; its initializer's argument defa
 | `postgresql:JsonValue` | `json`, `string` | `json` | See rule 6. |
 | `postgresql:JsonBinaryValue` | `json`, `string` | `jsonb` | See rule 6. |
 | `postgresql:PGBitValue` | `boolean`, `string` | `bit` | `true` as `1`, `false` as `0`; a `string` as given. |
-| `postgresql:MoneyValue` | `decimal`, `float`, `string` | `money` | A `decimal` exactly, as a `money` value; a `float` as a 64-bit floating-point number; each rounded by the server to the precision of the currency. A `string` in the text form of `money`, such as `"$12.34"`. |
+| `postgresql:MoneyValue` | `decimal`, `float`, `string` | `money` | The amount of a `decimal`, a `float` or a `string` that is a plain decimal number, such as `"1234.56"`, in the session's money format; any other `string` as given, such as `"$1,234.56"`. See [§8.6](#86-money-values) rule 3. |
 | `postgresql:PGXmlValue` | `string`, `xml` | `xml` | A `string` as given, an `xml` value as its serialization. |
 | `postgresql:CustomTypeValue` | `postgresql:CustomValueRecord` | the composite type named `sqlTypeName` | See rule 7. |
 | `postgresql:EnumValue` | `postgresql:EnumRecord` | the enumerated type named `sqlTypeName` | See rule 8. |
@@ -569,10 +572,10 @@ Results are mapped as specified in [SQL §7](https://github.com/ballerina-platfo
     | SQL §7.6 row | Change |
     |---|---|
     | any other JDBC type, target type a record type | A value record target of a column of a PostgreSQL type of [§8.4](#84-postgresql-record-targets) rule 1 receives the value converted as [§8.4](#84-postgresql-record-targets) states, instead of an `sql:UnsupportedTypeError`. |
-    | `ARRAY` (rule 3.1) | The elements of an array of the geometric, `interval` and range types are value records of [§8.4](#84-postgresql-record-targets); the elements of an array of the types of JDBC type `OTHER` of [§8.3](#83-postgresql-column-types), and of `json`, `jsonb`, `xml` and enumerated types, are `string` values; the elements of a `money[]` are `float` values. |
+    | `ARRAY` (rule 3.1) | The elements of an array of the geometric, `interval` and range types are value records of [§8.4](#84-postgresql-record-targets); the elements of an array of the types of JDBC type `OTHER` of [§8.3](#83-postgresql-column-types), and of `json`, `jsonb`, `xml` and enumerated types, are `string` values; the elements of a `money[]` are `float` values, read as specified in [§8.6](#86-money-values) rule 4. |
     | `STRUCT`, `REF` (rule 4) | For a composite type, the targets of the `Composite types` row of [§8.3](#83-postgresql-column-types) apply. |
     | `BIT`, `BOOLEAN` | For a `bit(n)` column with n > 1, the targets of the `bit(n)` row of [§8.3](#83-postgresql-column-types) apply, also when the column is unmatched in an open record. |
-    | `DOUBLE` | For a `money` column, a `decimal` target gets the exact amount ([§8.3](#83-postgresql-column-types)). |
+    | `DOUBLE` | A `money` column is read as specified in [§8.6](#86-money-values) rule 4. |
 
 3. [§8.3](#83-postgresql-column-types) lists the JDBC type that the driver reports for each PostgreSQL type, which selects the rows of [SQL §7.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#76-column-conversion) and [SQL §7.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#77-unmatched-columns) that apply, and the result of those rows and of these changes for each PostgreSQL type.
 
@@ -585,7 +588,7 @@ The driver reports the following JDBC types for PostgreSQL column types; the con
 | `smallint`, `integer`, `bigint` | `SMALLINT`, `INTEGER`, `BIGINT` | |
 | `real`, `double precision` | `REAL`, `DOUBLE` | |
 | `numeric` | `NUMERIC` | |
-| `money` | `DOUBLE` | `float`; `decimal`: the exact amount, such as `12.34`; and `string` (the number without the currency symbol, such as `"12.34"`). |
+| `money` | `DOUBLE` | `float`, and `string`: the exact amount as a plain decimal number, without a currency symbol or group separators, such as `"1234.56"` ([§8.6](#86-money-values) rule 4). |
 | `boolean`, `bit(1)` | `BIT` | |
 | `bit(n)`, n > 1 | `BIT` | `string`: the bits, such as `"101"`, also as the default type. Every other target type results in an `sql:TypeMismatchError`. |
 | `varbit` | `OTHER` | `string`: the bits, such as `"10101"`. |
@@ -602,7 +605,7 @@ The driver reports the following JDBC types for PostgreSQL column types; the con
 | Arrays | `ARRAY` | [SQL §7.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#76-column-conversion) rule 3, and see the next rows. |
 | Arrays of the geometric, `interval` and range types | `ARRAY` | An array of the value records of [§8.4](#84-postgresql-record-targets), also as the default type. For `tsrange` and `tstzrange`, the elements are `postgresql:TimestampCivilRange` or `postgresql:TimestamptzCivilRange` records when the target type refers to that record type, and `postgresql:TimestampRange` or `postgresql:TimestamptzRange` records otherwise, also as the default type; for `daterange`, they are `postgresql:DateRange` records when the target type refers to `postgresql:DateRange`, and `postgresql:DateRecordRange` records otherwise, also as the default type. |
 | Arrays of the types of the `OTHER` row above, and of `json`, `jsonb`, `xml` and enumerated types | `ARRAY` | An array of `string` values, also for a `json[]` target. |
-| `money[]` | `ARRAY` | An array of `float` values, also as the default type. Each element is parsed from its text form, which depends on the session's `lc_monetary`. An element whose only separator is followed by exactly three digits, such as `1.234` or `1,234`, can be a decimal or a group separator, and results in an `sql:ConversionError`; casting the column to `numeric[]` in the query avoids this. |
+| `money[]` | `ARRAY` | An array of `float` values, also as the default type. Each element is read as specified in [§8.6](#86-money-values) rule 4. |
 
 The JDBC type reported for a PostgreSQL type is driver-defined; the table states it for pgjdbc 42.
 
@@ -647,7 +650,19 @@ For the row stored by the example of [§7.7](#77-example-geometric-range-and-jso
 
 For example, with the JVM default time zone UTC, a `timetz` value `10:20:30.5+05:30` is read as the `time:TimeOfDay` `{hour: 4, minute: 50, second: 30}`, and with the JVM default time zone Asia/Colombo (UTC+05:30) as `{hour: 10, minute: 20, second: 30}`.
 
-### 8.6. Errors
+### 8.6. Money values
+
+1. The text form of a `money` value is set by the session's `lc_monetary`: its currency symbol, decimal and group separators, and number of fraction digits. `moneyLocale` ([§4.2](#42-configuration)) sets `lc_monetary` for every connection of the client; without it, the server's default for the database and user applies.
+2. The first time a connection writes or reads a `money` value whose text the connector forms or parses, the connector queries the session's decimal separator and number of fraction digits, and uses them for the rest of the life of the connection. When a statement changes the session's `lc_monetary`, the `money` values of later statements on that connection are written and read in the format queried first, and the outcome is _unspecified_.
+3. A `postgresql:MoneyValue`, or an element of a `postgresql:MoneyArrayValue`, is bound as a `money` value, so it can be compared with a `money` column, as follows:
+    1. A `decimal`, a `float`, and a `string` that is a plain decimal number (an optional sign, digits and an optional `.` fraction) are written as their amount, rounded half away from zero to the session's number of fraction digits, with the session's decimal separator and without a currency symbol or group separators. A `float` is first converted to the `decimal` of its shortest string form. For example, `1234.56` is written as `1234.56` under `C`, `1234,56` under `de_DE.UTF-8`, and `1235` under `ja_JP.UTF-8`.
+    2. Any other `string` is sent as given, and the server reads it in the session's text form, such as `"$1,234.56"` under `C` or `"1.234,56 €"` under `de_DE.UTF-8`.
+    3. A `float` that is NaN or infinite results in an `sql:ConversionError`.
+4. A `money` value read from a column or an element of a `money[]` is parsed in the session's format: its digits and the decimal separator form the amount, a `-` or `(` makes it negative, and every other character is ignored. A `float` target gets the nearest `float`, and a `string` target the exact amount as a plain decimal number with the session's number of fraction digits, such as `"1234.56"`.
+5. The server stores a `money` value as an integer number of the smallest unit of the currency of `lc_monetary`, so a value written under one locale and read under a locale with a different number of fraction digits has a different amount. For example, `1234` written under `ja_JP.UTF-8` is read as `12.34` under `C`. `moneyLocale` therefore needs to match the locale in which the stored values were written.
+6. The value of a `postgresql:MoneyOutParameter`, and of a `postgresql:InOutParameter` whose IN value is a `postgresql:MoneyValue`, is read by the driver, which accepts only an amount with `.` as its decimal separator and without group separators. Any other value, such as `1234.56` under `C` (`$1,234.56`) or any value under `de_DE.UTF-8`, makes the call return an `sql:DatabaseError`. Declaring the procedure parameter as `numeric` avoids this.
+
+### 8.7. Errors
 
 | Condition | Error |
 |---|---|
@@ -683,7 +698,7 @@ Each class is an OUT parameter class ([SQL §12.2](https://github.com/ballerina-
 | `postgresql:PointOutParameter`, `postgresql:LineOutParameter`, `postgresql:LsegOutParameter`, `postgresql:BoxOutParameter`, `postgresql:PathOutParameter`, `postgresql:PolygonOutParameter`, `postgresql:CircleOutParameter`, `postgresql:IntervalOutParameter`, `postgresql:IntegerRangeOutParameter`, `postgresql:LongRangeOutParameter`, `postgresql:NumericRangeOutParameter`, `postgresql:TimestampRangeOutParameter`, `postgresql:TimestampTzRangeOutParameter`, `postgresql:DateRangeOutParameter` | `OTHER` | The value record of the type, converted as in [§8.4](#84-postgresql-record-targets); `string`: the driver's text form of the value, such as `"(1.0,2.0)"` for a `point`. |
 | `postgresql:JsonOutParameter`, `postgresql:JsonbOutParameter` | `OTHER` | `json`: the value parsed as JSON; `string`: the JSON text. |
 | `postgresql:PGBitOutParameter` | `BIT` | As the [SQL §12.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#127-out-parameter-type-mapping) row `BIT`: `boolean`, `int`, `string`. |
-| `postgresql:MoneyOutParameter` | `DOUBLE` | As the [SQL §12.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#127-out-parameter-type-mapping) row `DOUBLE`: `float`, `string`. |
+| `postgresql:MoneyOutParameter` | `DOUBLE` | As the [SQL §12.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#127-out-parameter-type-mapping) row `DOUBLE`: `float`, `string`; the driver reads the value as specified in [§8.6](#86-money-values) rule 6. |
 | `postgresql:EnumOutParameter` | `VARCHAR` | As the [SQL §12.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#127-out-parameter-type-mapping) row `VARCHAR`: `string` and `json`, the label. |
 | `postgresql:ByteaOutParameter` | `BINARY` | As the [SQL §12.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#127-out-parameter-type-mapping) row `BINARY`: `byte[]`, the bytes of the value; `string`, the driver's text form of the value. |
 | `postgresql:PGXmlOutParameter` | `SQLXML` | `xml`: the value parsed as XML; `string`: the XML text. |
