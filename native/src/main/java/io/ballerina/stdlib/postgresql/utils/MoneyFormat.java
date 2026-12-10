@@ -104,18 +104,27 @@ public final class MoneyFormat {
      */
     public BigDecimal parse(String text) throws ConversionError {
         boolean negative = text.indexOf('-') >= 0 || text.indexOf('(') >= 0;
+        int first = 0;
+        while (first < text.length() && !Character.isDigit(text.charAt(first))) {
+            first++;
+        }
+        int last = text.length() - 1;
+        while (last >= first && !Character.isDigit(text.charAt(last))) {
+            last--;
+        }
+        if (first > last) {
+            throw new ConversionError("Cannot convert the money value '" + text + "' to a number.");
+        }
+        // Only the number is read, so punctuation in a currency symbol such as `ر.س` is not a decimal point.
         StringBuilder digits = new StringBuilder();
         int decimalPoint = -1;
-        for (int i = 0; i < text.length(); i++) {
+        for (int i = first; i <= last; i++) {
             char c = text.charAt(i);
             if (Character.isDigit(c)) {
                 digits.append(c);
             } else if (fractionDigits > 0 && c == decimalSeparator) {
                 decimalPoint = digits.length();
             }
-        }
-        if (digits.length() == 0) {
-            throw new ConversionError("Cannot convert the money value '" + text + "' to a number.");
         }
         int scale = decimalPoint < 0 ? 0 : digits.length() - decimalPoint;
         BigDecimal amount = new BigDecimal(new BigInteger(digits.toString()), scale);

@@ -34,6 +34,7 @@ public class MoneyFormatTest {
     private static final MoneyFormat C = MoneyFormat.fromSample("$1.25");
     private static final MoneyFormat DE_DE = MoneyFormat.fromSample("1,25 €");
     private static final MoneyFormat JA_JP = MoneyFormat.fromSample("￥1");
+    private static final MoneyFormat AR_SA = MoneyFormat.fromSample("1.25 ر.س");
 
     @Test
     public void parseTest() throws ConversionError {
@@ -45,6 +46,9 @@ public class MoneyFormatTest {
         assertEquals(DE_DE.parse("12,34 €"), new BigDecimal("12.34"));
         assertEquals(JA_JP.parse("￥1,234,567"), new BigDecimal("1234567"));
         assertEquals(JA_JP.parse("-￥1,234"), new BigDecimal("-1234"));
+        assertEquals(AR_SA.parse("1.25 ر.س"), new BigDecimal("1.25"));
+        assertEquals(AR_SA.parse("-1,234.56 ر.س"), new BigDecimal("-1234.56"));
+        assertEquals(AR_SA.parse("1,234,567.50 ر.س"), new BigDecimal("1234567.50"));
     }
 
     @Test
@@ -59,5 +63,6 @@ public class MoneyFormatTest {
         assertEquals(DE_DE.format(new BigDecimal("1234.56")), "1234,56");
         assertEquals(DE_DE.format(new BigDecimal("1E+3")), "1000,00");
         assertEquals(JA_JP.format(new BigDecimal("1234.5")), "1235");
+        assertEquals(AR_SA.format(new BigDecimal("1234.56")), "1234.56");
     }
 }
