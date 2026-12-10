@@ -646,7 +646,8 @@ For the row stored by the example of [§7.7](#77-example-geometric-range-and-jso
 1. The driver sets the session time zone of each connection to the JVM default time zone.
 2. A `timestamptz` value is read as the date-time of the instant in the JVM default time zone: into `time:Civil` without `utcOffset`, into `string` without offset, and into `time:Utc` as the instant.
 3. A `timetz` value is read as the time in the JVM default time zone, without `utcOffset`; fractional seconds are discarded ([SQL §7.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#76-column-conversion) row `TIME`).
-4. A `time:Civil` without `utcOffset`, bound to a `timestamptz` column, and a `time:Utc` bound to a `timestamp` column, are interpreted by the server in the session time zone.
+4. A `time:Civil` without `utcOffset`, bound to a `timestamptz` column, is interpreted by the server in the session time zone. A `time:Utc` bound to a `timestamp` column, also as an element of a `timestamp[]` value, is stored as its UTC date and time ([SQL §6.4](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#64-time-types) rule 4).
+5. The driver builds the value of a `timestamp` OUT or INOUT parameter in the JVM default time zone during the call, so a date-time in a daylight-saving gap of that zone, such as `2021-03-14 02:30` in America/New_York, is read one hour later. Read such a value through a query, or cast it to `text` in the procedure.
 
 For example, with the JVM default time zone UTC, a `timetz` value `10:20:30.5+05:30` is read as the `time:TimeOfDay` `{hour: 4, minute: 50, second: 30}`, and with the JVM default time zone Asia/Colombo (UTC+05:30) as `{hour: 10, minute: 20, second: 30}`.
 
