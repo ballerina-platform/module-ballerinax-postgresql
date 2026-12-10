@@ -63,6 +63,7 @@ public final class Constants {
         public static final BString TCP_KEEP_ALIVE = StringUtils.fromString("keepAliveTcpProbe");
         public static final BString BINARY_TRANSFER = StringUtils.fromString("binaryTransfer");
         public static final BString CURRENT_SCHEMA = StringUtils.fromString("currentSchema");
+        public static final BString MONEY_LOCALE = StringUtils.fromString("moneyLocale");
         public static final BString USE_XA_DATASOURCE = StringUtils.fromString("useXADatasource");
     }
     /**
@@ -115,6 +116,7 @@ public final class Constants {
         public static final BString ROW_FETCH_SIZE = StringUtils.fromString("defaultRowFetchSize");
         public static final BString BINARY_TRANSFER = StringUtils.fromString("binaryTransfer");
         public static final BString CURRENT_SCHEMA = StringUtils.fromString("currentSchema");
+        public static final BString OPTIONS = StringUtils.fromString("options");
     }
     /**
      * Constants for Out Parameter Type Names. 
@@ -351,6 +353,7 @@ public final class Constants {
      * Constants for Datatypes names in PostgreSQL.
      */
     public static final class PGtypes {
+        public static final String MONEY = "money";
         public static final String INET = "inet";
         public static final String CIDR = "cidr";
         public static final String MACADDR = "macaddr";
@@ -390,6 +393,8 @@ public final class Constants {
      * Constants for Datatypes names in PostgreSQL.
      */
     public static final class ArrayTypes {
+        public static final String FLOAT8 = "float8";
+        public static final String BPCHAR = "bpchar";
         public static final String POINT = "point";
         public static final String LINE = "line";
         public static final String LSEG = "lseg";

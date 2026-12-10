@@ -37,13 +37,13 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Time;
-import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 
 /**
  * This class includes utility functions for parameter processor.
@@ -125,16 +125,21 @@ public class StatementParameterUtils {
             } else if (innerValue instanceof BArray) {
                 getDateTimeAndTimestampValueFromArray(arrayData, innerValue, i);
             } else if (innerValue instanceof BMap) {
-                containsTimeZone = getDateTimeAndTimestampValueFromMap(arrayData, innerValue, i);
+                containsTimeZone |= getDateTimeAndTimestampValueFromMap(arrayData, innerValue, i);
             } else {
                 throw io.ballerina.stdlib.sql.utils.Utils.throwInvalidParameterError(value, "TIMESTAMP ARRAY");
             }
         }
         if (containsTimeZone) {
             return new Object[]{arrayData, Constants.ArrayTypes.TIMESTAMPTZ};
-        } else {
-            return new Object[]{arrayData, Constants.ArrayTypes.TIMESTAMP};
         }
+        // Without time zones, every OffsetDateTime is a time:Utc value, bound by its UTC fields.
+        for (int i = 0; i < arrayLength; i++) {
+            if (arrayData[i] instanceof OffsetDateTime offsetDateTime) {
+                arrayData[i] = offsetDateTime.toLocalDateTime();
+            }
+        }
+        return new Object[]{arrayData, Constants.ArrayTypes.TIMESTAMP};
     }
     
     protected static void getDateTimeAndTimestampValueFromString(Object[] arrayData, Object innerValue, int i) 
@@ -151,9 +156,9 @@ public class StatementParameterUtils {
     protected static void getDateTimeAndTimestampValueFromArray(Object[] arrayData, Object innerValue, int i) {
         //this is mapped to time:Utc
         BArray dateTimeStruct = (BArray) innerValue;
-        ZonedDateTime zonedDt = TimeValueHandler.createZonedDateTimeFromUtc(dateTimeStruct);
-        Timestamp timestamp = new Timestamp(zonedDt.toInstant().toEpochMilli());
-        arrayData[i] = timestamp;
+        Instant instant = TimeValueHandler.createZonedDateTimeFromUtc(dateTimeStruct).toInstant()
+                .truncatedTo(ChronoUnit.MILLIS);
+        arrayData[i] = OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
     
     private static boolean getDateTimeAndTimestampValueFromMap(Object[] arrayData, Object innerValue, int i) {
@@ -209,7 +214,7 @@ public class StatementParameterUtils {
                     ZoneOffset.ofHoursMinutesSeconds(zoneHours, zoneMinutes, intZoneSecond));
             arrayData[i] =  offsetDateTime;
         } else {
-            arrayData[i] = Timestamp.valueOf(localDateTime);
+            arrayData[i] = localDateTime;
         }
         return containsTimeZone;
     }
@@ -292,8 +297,6 @@ public class StatementParameterUtils {
                 return ConverterUtils.convertJsonbArray(value);
             case Constants.PGTypeNames.JSON_PATH:
                 return ConverterUtils.convertJsonPathArray(value);
-            case Constants.PGTypeNames.MONEY:
-                return ConverterUtils.convertMoneyArray(value);
             case Constants.PGTypeNames.PGLSN:
                 return ConverterUtils.convertPglsnArray(value);
             default:
@@ -626,7 +629,7 @@ public class StatementParameterUtils {
         if (value == null) {
             preparedStatement.setObject(index, null);
         } else {
-            Object object = ConverterUtils.convertMoney(value);
+            Object object = ConverterUtils.convertMoney(value, preparedStatement.getConnection());
             preparedStatement.setObject(index, object);
         }
     }
@@ -948,7 +951,7 @@ public class StatementParameterUtils {
 
     protected static void setMoneyArray(Connection conn, PreparedStatement preparedStatement, int index, Object value)
             throws SQLException, DataError {
-        setPreparedStatement(conn, preparedStatement, index, ConverterUtils.convertMoneyArray(value));
+        setPreparedStatement(conn, preparedStatement, index, ConverterUtils.convertMoneyArray(value, conn));
     }
 
     protected static void setPreparedStatement(Connection conn, PreparedStatement preparedStatement, int index,

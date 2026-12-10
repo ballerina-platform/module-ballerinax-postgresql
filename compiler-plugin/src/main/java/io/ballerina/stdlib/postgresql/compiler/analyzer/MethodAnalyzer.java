@@ -18,6 +18,7 @@
 
 package io.ballerina.stdlib.postgresql.compiler.analyzer;
 
+import io.ballerina.compiler.api.symbols.ArrayTypeSymbol;
 import io.ballerina.compiler.api.symbols.ModuleSymbol;
 import io.ballerina.compiler.api.symbols.Symbol;
 import io.ballerina.compiler.api.symbols.TypeDescKind;
@@ -92,7 +93,10 @@ public class MethodAnalyzer implements AnalysisTask<SyntaxNodeAnalysisContext> {
         }
         TypeSymbol argumentTypeSymbol = ((TypeSymbol) typeDescriptionArgument.get());
         TypeDescKind argTypeKind = argumentTypeSymbol.typeKind();
-        DiagnosticInfo diagnosticsForInvalidTypes = Utils.addDiagnosticsForInvalidTypes(objectName, argTypeKind);
+        TypeDescKind elementTypeKind = argumentTypeSymbol instanceof ArrayTypeSymbol arrayTypeSymbol
+                ? arrayTypeSymbol.memberTypeDescriptor().typeKind() : null;
+        DiagnosticInfo diagnosticsForInvalidTypes = Utils.addDiagnosticsForInvalidTypes(objectName, argTypeKind,
+                elementTypeKind);
         if (diagnosticsForInvalidTypes != null) {
             ctx.reportDiagnostic(DiagnosticFactory.createDiagnostic(diagnosticsForInvalidTypes,
                     node.arguments().get(0).location()));

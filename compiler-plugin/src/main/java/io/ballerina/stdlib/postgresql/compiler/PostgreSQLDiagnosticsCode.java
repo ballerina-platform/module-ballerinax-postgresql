@@ -39,7 +39,8 @@ public enum PostgreSQLDiagnosticsCode {
     POSTGRESQL_201("POSTGRESQL_201", "invalid value: expected value is string", ERROR),
     POSTGRESQL_202("POSTGRESQL_202", "invalid value: expected value is either record or string", ERROR),
     POSTGRESQL_203("POSTGRESQL_203", "invalid value: expected value is either json or string", ERROR),
-    POSTGRESQL_204("POSTGRESQL_204", "invalid value: expected value is either xml or string", ERROR);
+    POSTGRESQL_204("POSTGRESQL_204", "invalid value: expected value is either xml or string", ERROR),
+    POSTGRESQL_205("POSTGRESQL_205", "invalid value: expected value is either byte[] or string", ERROR);
 
 
     private final String code;

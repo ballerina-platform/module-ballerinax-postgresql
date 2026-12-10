@@ -40,11 +40,19 @@ import java.io.Reader;
 import java.io.StringReader;
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static io.ballerina.runtime.api.utils.StringUtils.fromString;
 
@@ -53,14 +61,17 @@ import static io.ballerina.runtime.api.utils.StringUtils.fromString;
  *
  */
 public class ConversionHelperUtils {
-    private static final ArrayType stringArrayType = TypeCreator.createArrayType(PredefinedTypes.TYPE_STRING);
+    private static final ArrayType anydataArrayType = TypeCreator.createArrayType(PredefinedTypes.TYPE_ANYDATA);
+    private static final String EMPTY_RANGE = "empty";
+    private static final Pattern UTC_OFFSET_PATTERN = Pattern.compile(
+            "(?<=\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,9})?)?)([+-])(\\d{2})(?::?(\\d{2}))?(?::?(\\d{2}))?$");
 
     private ConversionHelperUtils() {
 
     }
 
     public static Map<String, Object> getRecordType(Object value) {
-        Map<String, Object> result = new HashMap<>();
+        Map<String, Object> result = new LinkedHashMap<>();
         String key;
         Object bValue;
         Type type = TypeUtils.getType(value);
@@ -86,86 +97,125 @@ public class ConversionHelperUtils {
     }
 
     public static String setRange(String upper, String lower, boolean upperInclusive, boolean lowerInclusive) {
-        String rangeValue = "";
-        if (lowerInclusive) {
-            rangeValue += "[";
-        } else {
-            rangeValue += "(";
-        }
-        rangeValue += lower;
-        rangeValue += ",";
-        rangeValue += upper;
-
-        if (upperInclusive) {
-            rangeValue += "]";
-        } else {
-            rangeValue += ")";
-        }
-        return rangeValue;
+        return (lowerInclusive ? "[" : "(") + quoteRangeBound(lower) + "," + quoteRangeBound(upper)
+                + (upperInclusive ? "]" : ")");
     }
 
-    public static HashMap<String, Object> convertRangeToMap(Object value) {
-        HashMap<String, Object> rangeMap;
+    private static String quoteRangeBound(String bound) {
+        // An omitted bound stays unquoted, so that it marks an unbounded side; "" would be an empty value.
+        return bound.isEmpty() ? bound : quoteLiteralElement(bound);
+    }
+
+    public static HashMap<String, Object> convertRangeToMap(Object value) throws ConversionError {
         if (value == null) {
             return null;
-        } else {
-            rangeMap = new HashMap<>(); 
-            String objectValue = value.toString();
-            if (objectValue.length() < 1) {
-                return rangeMap;
-            }
-            if (objectValue.startsWith("[")) {
-                rangeMap.put(Constants.Range.LOWERINCLUSIVE, true);
-            } else {
-                rangeMap.put(Constants.Range.LOWERINCLUSIVE, false);
-            }
-            objectValue = objectValue.substring(1);
-            if (objectValue.endsWith("]")) {
-                rangeMap.put(Constants.Range.UPPERINCLUSIVE, true);
-            } else {
-                rangeMap.put(Constants.Range.UPPERINCLUSIVE, false);
-            }
-            objectValue = objectValue.substring(0, objectValue.length() - 1);
-            String[] rangeElements = objectValue.split(",");            
-            rangeMap.put(Constants.Range.UPPER, rangeElements[1]);
-            rangeMap.put(Constants.Range.LOWER, rangeElements[0]);
         }
+        HashMap<String, Object> rangeMap = new HashMap<>();
+        String rangeText = value.toString();
+        if (rangeText.equals(EMPTY_RANGE)) {
+            throw new ConversionError("An empty range cannot be converted to a range record.");
+        }
+        rangeMap.put(Constants.Range.LOWERINCLUSIVE, rangeText.startsWith("["));
+        rangeMap.put(Constants.Range.UPPERINCLUSIVE, rangeText.endsWith("]"));
+        String[] rangeElements = rangeText.substring(1, rangeText.length() - 1).split(",", -1);
+        if (rangeElements.length != 2 || rangeElements[0].isEmpty() || rangeElements[1].isEmpty()) {
+            throw new ConversionError("The range '" + rangeText + "' has an unbounded side and cannot be " +
+                    "converted to a range record.");
+        }
+        rangeMap.put(Constants.Range.UPPER, rangeElements[1]);
+        rangeMap.put(Constants.Range.LOWER, rangeElements[0]);
         return rangeMap;
     }
 
-         
-    public static String convertCustomType(ArrayList<Object> objectArray) {
-        Object object;
-        Type type;
-        String stringValue = "(";
-        for (Object o : objectArray) {
-            object = o;
-            type = TypeUtils.getType(object);
-            if (type.getTag() == TypeTags.RECORD_TYPE_TAG) {
-                stringValue += setCustomRecordType(getRecordType(object));
-            } else {
-                stringValue += object.toString() + ",";
+    public static String convertCustomType(BArray values) {
+        StringBuilder literal = new StringBuilder("(");
+        for (int i = 0; i < values.size(); i++) {
+            if (i > 0) {
+                literal.append(',');
+            }
+            appendCompositeField(literal, values.get(i));
+        }
+        return literal.append(')').toString();
+    }
+
+    private static void appendCompositeField(StringBuilder literal, Object value) {
+        // An empty, unquoted field is NULL in a composite literal.
+        if (value == null) {
+            return;
+        }
+        if (value instanceof BMap) {
+            literal.append(quoteLiteralElement(convertRecordToComposite((BMap<BString, Object>) value)));
+        } else {
+            literal.append(quoteLiteralElement(value.toString()));
+        }
+    }
+
+    private static String convertRecordToComposite(BMap<BString, Object> record) {
+        StringBuilder literal = new StringBuilder("(");
+        Set<BString> fieldNames = new LinkedHashSet<>();
+        Type type = TypeUtils.getImpliedType(TypeUtils.getType(record));
+        if (type.getTag() == TypeTags.RECORD_TYPE_TAG) {
+            for (String fieldName : ((StructureType) type).getFields().keySet()) {
+                fieldNames.add(fromString(fieldName));
             }
         }
-        stringValue = stringValue.substring(0, stringValue.length() - 1);
-        stringValue += ")";
-        return stringValue;
+        fieldNames.addAll(List.of(record.getKeys()));
+        boolean first = true;
+        for (BString fieldName : fieldNames) {
+            if (!first) {
+                literal.append(',');
+            }
+            first = false;
+            appendCompositeField(literal, record.get(fieldName));
+        }
+        return literal.append(')').toString();
     }
 
-    public static String setCustomRecordType(Map<String, Object> record) {
-        String customValue = "";
-        customValue += "(";
-        for (Map.Entry<String, Object> entry : record.entrySet()) {
-            customValue += entry.getValue().toString();
-            customValue += ", ";
-        } 
-        int length = customValue.length();
-        customValue = customValue.substring(0, length);
-        customValue += ")";
-
-        return customValue;
+    private static String quoteLiteralElement(String value) {
+        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
-    
+
+    public static BArray parseComposite(String value) {
+        BArray fields = ValueCreator.createArrayValue(anydataArrayType);
+        String body = value.substring(1, value.length() - 1);
+        StringBuilder field = new StringBuilder();
+        boolean quoted = false;
+        boolean inQuotes = false;
+        for (int i = 0; i < body.length(); i++) {
+            char c = body.charAt(i);
+            if (inQuotes) {
+                if (c == '\\' && i + 1 < body.length()) {
+                    field.append(body.charAt(++i));
+                } else if (c == '"' && i + 1 < body.length() && body.charAt(i + 1) == '"') {
+                    field.append('"');
+                    i++;
+                } else if (c == '"') {
+                    inQuotes = false;
+                } else {
+                    field.append(c);
+                }
+            } else if (c == '"') {
+                inQuotes = true;
+                quoted = true;
+            } else if (c == ',') {
+                fields.append(compositeFieldValue(field, quoted));
+                field.setLength(0);
+                quoted = false;
+            } else {
+                field.append(c);
+            }
+        }
+        fields.append(compositeFieldValue(field, quoted));
+        return fields;
+    }
+
+    private static Object compositeFieldValue(StringBuilder field, boolean quoted) {
+        if (!quoted && field.length() == 0) {
+            return null;
+        }
+        return fromString(field.toString());
+    }
+
     public static Object getJson(String jsonString) throws ConversionError {
         Reader reader = new StringReader(jsonString);
         try {
@@ -175,34 +225,6 @@ public class ConversionHelperUtils {
         }
     }
 
-    public static BArray convertCustomTypeToString(String value) {
-        String character;
-        String element;
-        int index = 0;
-        int lastIndex = 0;
-        BArray stringArray = ValueCreator.createArrayValue(stringArrayType);
-//        boolean nested = false;
-        if (value.startsWith("(") && value.endsWith(")")) {
-            value = value.substring(1, value.length() - 1);
-        }
-        value = value.replaceAll("\"", "");
-        for (int i = 0; i < value.length(); i++) {
-            character = Character.toString(value.charAt(i));
-            if (i == value.length() - 1 && !character.equals(")") && !character.equals("]")) {  
-                element = value.substring(lastIndex, i + 1);
-                stringArray.add(index, fromString(element));
-                lastIndex = i + 1;
-                index++;
-            } else if (character.equals(",")) {
-                element = value.substring(lastIndex, i);
-                stringArray.add(index, fromString(element));
-                lastIndex = i + 1;
-                index++;
-            }
-        }
-        return stringArray;
-    }
-
     public static BMap<BString, Object> convertISOStringToCivil(String value) throws DateTimeException {
         if (value.startsWith("\"")) {
             value = value.substring(1);
@@ -210,15 +232,19 @@ public class ConversionHelperUtils {
         if (value.endsWith("\"")) {
             value = value.substring(0, value.length() - 1);
         }
-        if (!value.contains("+")) {
-            java.util.Calendar now = java.util.Calendar.getInstance();
-            java.util.TimeZone timeZone = now.getTimeZone();
-            int offset = timeZone.getRawOffset() / 1000;
-            value = value + "+" + String.format("%02d", offset / 3600) + ":" 
-                    + String.format("%02d", (offset % 3600) / 60) + ":" 
-                    + String.format("%02d", (offset % 3600) % 60);
-        }
         value = value.replaceFirst(" ", "T");
+        Matcher offsetMatcher = UTC_OFFSET_PATTERN.matcher(value);
+        if (offsetMatcher.find()) {
+            String hours = offsetMatcher.group(2);
+            String minutes = offsetMatcher.group(3) == null ? "00" : offsetMatcher.group(3);
+            String seconds = offsetMatcher.group(4) == null ? "" : ":" + offsetMatcher.group(4);
+            value = value.substring(0, offsetMatcher.start()) + offsetMatcher.group(1) + hours + ":" + minutes
+                    + seconds;
+        } else {
+            LocalDateTime localDateTime = LocalDateTime.parse(value);
+            value = value + ZoneId.systemDefault().getRules().getOffset(localDateTime).getId()
+                    .replace("Z", "+00:00");
+        }
         return TimeValueHandler.createCivilFromZoneDateTimeString(value);
     }
 
