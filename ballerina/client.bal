@@ -154,6 +154,7 @@ type ClientConfiguration record {|
 # + keepAliveTcpProbe - Enable or disable the TCP keep-alive probe
 # + binaryTransfer - Use the binary format for sending and receiving data if possible
 # + currentSchema - The schema to be used by the client
+# + moneyLocale - The locale of `money` values, set as the session's `lc_monetary` (server default if absent)
 # + useXADatasource - Enable XA transactions
 public type Options record {|
     SecureSocket ssl?;
@@ -170,6 +171,7 @@ public type Options record {|
     boolean keepAliveTcpProbe?;
     boolean binaryTransfer?;
     string currentSchema?;
+    string moneyLocale?;
     boolean useXADatasource = false;
 |};
 

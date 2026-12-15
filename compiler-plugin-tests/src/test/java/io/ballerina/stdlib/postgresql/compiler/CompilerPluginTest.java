@@ -42,6 +42,7 @@ import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.
 import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.POSTGRESQL_202;
 import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.POSTGRESQL_203;
 import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.POSTGRESQL_204;
+import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.POSTGRESQL_205;
 import static io.ballerina.stdlib.postgresql.compiler.PostgreSQLDiagnosticsCode.SQL_101;
 
 /**
@@ -131,7 +132,7 @@ public class CompilerPluginTest {
                 .collect(Collectors.toList());
         long availableErrors = errorDiagnosticsList.size();
 
-        Assert.assertEquals(availableErrors, 4);
+        Assert.assertEquals(availableErrors, 5);
 
         DiagnosticInfo diagnostic = errorDiagnosticsList.get(0).diagnosticInfo();
         Assert.assertEquals(diagnostic.code(), POSTGRESQL_201.getCode());
@@ -148,6 +149,10 @@ public class CompilerPluginTest {
         diagnostic = errorDiagnosticsList.get(3).diagnosticInfo();
         Assert.assertEquals(diagnostic.code(), POSTGRESQL_204.getCode());
         Assert.assertEquals(diagnostic.messageFormat(), POSTGRESQL_204.getMessage());
+
+        diagnostic = errorDiagnosticsList.get(4).diagnosticInfo();
+        Assert.assertEquals(diagnostic.code(), POSTGRESQL_205.getCode());
+        Assert.assertEquals(diagnostic.messageFormat(), POSTGRESQL_205.getMessage());
     }
 
     @Test

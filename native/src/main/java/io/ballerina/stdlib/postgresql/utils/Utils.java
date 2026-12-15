@@ -18,6 +18,7 @@
 package io.ballerina.stdlib.postgresql.utils;
 
 import io.ballerina.runtime.api.creators.ValueCreator;
+import io.ballerina.runtime.api.utils.StringUtils;
 import io.ballerina.runtime.api.values.BDecimal;
 import io.ballerina.runtime.api.values.BMap;
 import io.ballerina.runtime.api.values.BString;
@@ -109,6 +110,12 @@ public class Utils {
             if (postgresqlOptions.containsKey(Constants.Options.CURRENT_SCHEMA)) {
                 options.put(Constants.DatabaseProps.CURRENT_SCHEMA, postgresqlOptions
                         .getStringValue(Constants.Options.CURRENT_SCHEMA));
+            }
+            if (postgresqlOptions.containsKey(Constants.Options.MONEY_LOCALE)) {
+                String locale = postgresqlOptions.getStringValue(Constants.Options.MONEY_LOCALE).getValue();
+                // The server splits startup options at spaces, which a backslash escapes.
+                String escaped = locale.replace("\\", "\\\\").replace(" ", "\\ ");
+                options.put(Constants.DatabaseProps.OPTIONS, StringUtils.fromString("-c lc_monetary=" + escaped));
             }
             return options;
         }
