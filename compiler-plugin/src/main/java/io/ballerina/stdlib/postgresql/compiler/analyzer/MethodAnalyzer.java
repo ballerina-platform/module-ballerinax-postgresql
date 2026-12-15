@@ -88,18 +88,27 @@ public class MethodAnalyzer implements AnalysisTask<SyntaxNodeAnalysisContext> {
             return;
         }
         Optional<Symbol> typeDescriptionArgument = ctx.semanticModel().symbol(node.arguments().get(0));
-        if (typeDescriptionArgument.isEmpty()) {
+        if (typeDescriptionArgument.isEmpty()
+                || !(typeDescriptionArgument.get() instanceof TypeSymbol argumentTypeSymbol)) {
             return;
         }
-        TypeSymbol argumentTypeSymbol = ((TypeSymbol) typeDescriptionArgument.get());
-        TypeDescKind argTypeKind = argumentTypeSymbol.typeKind();
-        TypeDescKind elementTypeKind = argumentTypeSymbol instanceof ArrayTypeSymbol arrayTypeSymbol
-                ? arrayTypeSymbol.memberTypeDescriptor().typeKind() : null;
+        TypeSymbol referredTypeSymbol = getReferredType(argumentTypeSymbol);
+        TypeDescKind argTypeKind = referredTypeSymbol.typeKind();
+        TypeDescKind elementTypeKind = referredTypeSymbol instanceof ArrayTypeSymbol arrayTypeSymbol
+                ? getReferredType(arrayTypeSymbol.memberTypeDescriptor()).typeKind() : null;
         DiagnosticInfo diagnosticsForInvalidTypes = Utils.addDiagnosticsForInvalidTypes(objectName, argTypeKind,
                 elementTypeKind);
         if (diagnosticsForInvalidTypes != null) {
             ctx.reportDiagnostic(DiagnosticFactory.createDiagnostic(diagnosticsForInvalidTypes,
                     node.arguments().get(0).location()));
         }
+    }
+
+    private static TypeSymbol getReferredType(TypeSymbol typeSymbol) {
+        TypeSymbol referredTypeSymbol = typeSymbol;
+        while (referredTypeSymbol.typeKind() == TypeDescKind.TYPE_REFERENCE) {
+            referredTypeSymbol = ((TypeReferenceTypeSymbol) referredTypeSymbol).typeDescriptor();
+        }
+        return referredTypeSymbol;
     }
 }

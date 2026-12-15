@@ -34,6 +34,9 @@ public function main() returns error? {
     byte[] byteVal = check byteaOut.get();
     string byteaString = check byteaOut.get(string);
     IntArray intArrayVal = check byteaOut.get(IntArray);
+    Bytes bytesVal = check byteaOut.get(Bytes);
 }
 
 type IntArray int[];
+
+type Bytes byte[];
