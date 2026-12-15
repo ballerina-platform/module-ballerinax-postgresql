@@ -24,6 +24,7 @@ import io.ballerina.runtime.api.types.ArrayType;
 import io.ballerina.runtime.api.types.PredefinedTypes;
 import io.ballerina.runtime.api.types.Type;
 import io.ballerina.runtime.api.types.TypeTags;
+import io.ballerina.runtime.api.types.UnionType;
 import io.ballerina.runtime.api.utils.TypeUtils;
 import io.ballerina.runtime.api.utils.XmlUtils;
 import io.ballerina.runtime.api.values.BArray;
@@ -48,6 +49,7 @@ import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.SQLXML;
 import java.sql.Struct;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -497,6 +499,9 @@ public class PostgresResultParameterProcessor extends DefaultResultParameterProc
 
     @Override
     public Object convertBinary(Object value, int sqlType, Type ballerinaType) throws DataError {
+        if (value == null) {
+            return null;
+        }
         if (ballerinaType.getTag() == TypeTags.STRING_TAG) {
             if (value instanceof byte[]) {
                 return fromString(BYTEA_HEX_PREFIX + HexFormat.of().formatHex((byte[]) value));
@@ -524,18 +529,26 @@ public class PostgresResultParameterProcessor extends DefaultResultParameterProc
         }
         Utils.validatedInvalidFieldAssignment(sqlType, type, "SQL Array");
         // The driver parses money elements as US-format numbers, so read the text in the session's format.
-        List<Double> elements = new ArrayList<>();
-        boolean containsNull = false;
+        List<String> texts = new ArrayList<>();
+        MoneyFormat format;
         try (ResultSet elementResultSet = array.getResultSet()) {
-            MoneyFormat format = MoneyFormat.of(elementResultSet.getStatement().getConnection());
+            format = MoneyFormat.of(elementResultSet.getStatement().getConnection());
             while (elementResultSet.next()) {
-                String text = elementResultSet.getString(2);
-                containsNull |= text == null;
-                elements.add(text == null ? null : format.parse(text).doubleValue());
+                texts.add(elementResultSet.getString(2));
             }
         }
-        if (elements.stream().allMatch(Objects::isNull)) {
+        if (texts.stream().allMatch(Objects::isNull)
+                || texts.stream().anyMatch(text -> text != null && text.startsWith("{"))) {
+            // A multidimensional array has sub-array text as its elements.
             return super.convertArray(array, sqlType, type);
+        }
+        boolean containsNull = texts.contains(null);
+        if (!acceptsFloatArray(type, containsNull)) {
+            throw new TypeMismatchError("SQL Array", type.getName(), containsNull ? "float?[]" : "float[]");
+        }
+        List<Double> elements = new ArrayList<>();
+        for (String text : texts) {
+            elements.add(text == null ? null : format.parse(text).doubleValue());
         }
         if (containsNull) {
             BArray ballerinaArray = createEmptyBBRefValueArray(PredefinedTypes.TYPE_FLOAT);
@@ -551,6 +564,57 @@ public class PostgresResultParameterProcessor extends DefaultResultParameterProc
         return ValueCreator.createArrayValue(values);
     }
 
+    private static boolean acceptsFloatArray(Type type, boolean containsNull) {
+        Type referredType = TypeUtils.getReferredType(type);
+        if (referredType.getTag() == TypeTags.UNION_TAG) {
+            for (Type memberType : ((UnionType) referredType).getMemberTypes()) {
+                if (acceptsFloatArray(memberType, containsNull)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (referredType.getTag() != TypeTags.ARRAY_TAG) {
+            return acceptsFloat(referredType) && (!containsNull || acceptsNil(referredType));
+        }
+        Type elementType = ((ArrayType) referredType).getElementType();
+        return acceptsFloat(elementType) && (!containsNull || acceptsNil(elementType));
+    }
+
+    private static boolean acceptsFloat(Type type) {
+        return acceptsTag(type, TypeTags.FLOAT_TAG);
+    }
+
+    private static boolean acceptsNil(Type type) {
+        return acceptsTag(type, TypeTags.NULL_TAG);
+    }
+
+    private static boolean acceptsTag(Type type, int tag) {
+        Type referredType = TypeUtils.getReferredType(type);
+        int typeTag = referredType.getTag();
+        if (typeTag == tag || typeTag == TypeTags.ANYDATA_TAG || typeTag == TypeTags.JSON_TAG
+                || typeTag == TypeTags.ANY_TAG) {
+            return true;
+        }
+        if (typeTag == TypeTags.UNION_TAG) {
+            for (Type memberType : ((UnionType) referredType).getMemberTypes()) {
+                if (acceptsTag(memberType, tag)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean isSupportedTargetType(int sqlType, String sqlTypeName, Type type) {
+        // The text form of a composite value is its string target.
+        if (sqlType == Types.STRUCT && type.getTag() == TypeTags.STRING_TAG) {
+            return true;
+        }
+        return super.isSupportedTargetType(sqlType, sqlTypeName, type);
+    }
+
     @Override
     public Object processStructResult(ResultSet resultSet, int columnIndex, int sqlType, Type ballerinaType)
             throws DataError, SQLException {
@@ -561,7 +625,7 @@ public class PostgresResultParameterProcessor extends DefaultResultParameterProc
         if (value == null) {
             return null;
         }
-        if (isDefaultStreamConstraint(ballerinaType)) {
+        if (isDefaultStreamConstraint(ballerinaType) || ballerinaType.getTag() == TypeTags.STRING_TAG) {
             return fromString(value.toString());
         }
         if (isPostgresqlType(ballerinaType, Constants.TypeRecordNames.CUSTOM_TYPES)) {
@@ -574,7 +638,7 @@ public class PostgresResultParameterProcessor extends DefaultResultParameterProc
     @Override
     public Type getDefaultType(ResultSetMetaData metaData, int columnIndex) throws SQLException {
         if (Constants.PGtypes.PGBIT.equals(metaData.getColumnTypeName(columnIndex))
-                && metaData.getPrecision(columnIndex) > 1) {
+                && metaData.getPrecision(columnIndex) != 1) {
             return PredefinedTypes.TYPE_STRING;
         }
         return super.getDefaultType(metaData, columnIndex);
@@ -603,11 +667,12 @@ public class PostgresResultParameterProcessor extends DefaultResultParameterProc
             throws DataError, SQLException {
         ResultSetMetaData metaData = resultSet.getMetaData();
         if (!Constants.PGtypes.PGBIT.equals(metaData.getColumnTypeName(columnIndex))
-                || metaData.getPrecision(columnIndex) <= 1) {
+                || metaData.getPrecision(columnIndex) == 1) {
             return super.processBooleanResult(resultSet, columnIndex, sqlType, ballerinaType);
         }
         if (ballerinaType.getTag() != TypeTags.STRING_TAG) {
-            throw new TypeMismatchError("PostgreSQL bit(" + metaData.getPrecision(columnIndex) + ")",
+            int precision = metaData.getPrecision(columnIndex);
+            throw new TypeMismatchError(precision > 1 ? "PostgreSQL bit(" + precision + ")" : "PostgreSQL bit",
                     ballerinaType.getName(), "string");
         }
         String bits = resultSet.getString(columnIndex);

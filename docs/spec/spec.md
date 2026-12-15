@@ -240,7 +240,7 @@ The URL is `jdbc:postgresql://db.example.com:5433/shop` ([§3.4](#34-connection-
 | `keepAliveTcpProbe` | `boolean` | absent | Whether TCP keep-alive probes are enabled. Absent means the driver's default, `false`. |
 | `binaryTransfer` | `boolean` | absent | Whether the driver uses the binary format for the values of the types that support it. Absent means the driver's default, `true`. |
 | `currentSchema` | `string` | absent | Schema search path of the connections, for example `"inventory"`, so that unqualified names are resolved in that schema. Absent means the server's default. `""` gives the connections an empty schema search path: only the system schemas are searched for unqualified names, and creating an object with an unqualified name results in an `sql:DatabaseError`. |
-| `moneyLocale` | `string` | absent | Locale of the text form of `money` values, such as `"de_DE.UTF-8"` or `"C"`, set as `lc_monetary` of every connection ([§8.6](#86-money-values)). It names a locale installed on the database server; its names depend on the server's operating system. Absent means the server's default for the database and user. |
+| `moneyLocale` | `string` | absent | Locale of the text form of `money` values, such as `"de_DE.UTF-8"` or `"C"`, set as `lc_monetary` of every connection ([§8.6](#86-money-values)). It names a locale installed on the database server; its names depend on the server's operating system. Absent means the server's default for the database and user. A value that contains whitespace other than a space results in an `sql:ApplicationError`. |
 | `stringType` | `VARCHAR` or `UNSPECIFIED` | `VARCHAR` | How `string` values and the string forms of the character typed values are sent ([§6.3](#63-driver-defined-outcomes) rule 1). `UNSPECIFIED` sets the driver property `stringtype` to `unspecified`; `VARCHAR` sets no driver property. |
 | `generatedKeysMode` | `sql:GeneratedKeysMode` | `sql:ALL_STATEMENTS` | The statements for which generated keys are requested ([§3.5](#35-operations) rule 2). It sets no driver property and is not part of the pool key ([SQL §4.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#46-pool-selection) rule 7). |
 | `useXADatasource` | `boolean` | `false` | When `true`, the XA data source class is used ([§4.4](#44-xa-data-source)). It sets no driver property. |
@@ -574,7 +574,7 @@ Results are mapped as specified in [SQL §7](https://github.com/ballerina-platfo
     | any other JDBC type, target type a record type | A value record target of a column of a PostgreSQL type of [§8.4](#84-postgresql-record-targets) rule 1 receives the value converted as [§8.4](#84-postgresql-record-targets) states, instead of an `sql:UnsupportedTypeError`. |
     | `ARRAY` (rule 3.1) | The elements of an array of the geometric, `interval` and range types are value records of [§8.4](#84-postgresql-record-targets); the elements of an array of the types of JDBC type `OTHER` of [§8.3](#83-postgresql-column-types), and of `json`, `jsonb`, `xml` and enumerated types, are `string` values; the elements of a `money[]` are `float` values, read as specified in [§8.6](#86-money-values) rule 4. |
     | `STRUCT`, `REF` (rule 4) | For a composite type, the targets of the `Composite types` row of [§8.3](#83-postgresql-column-types) apply. |
-    | `BIT`, `BOOLEAN` | For a `bit(n)` column with n > 1, the targets of the `bit(n)` row of [§8.3](#83-postgresql-column-types) apply, also when the column is unmatched in an open record. |
+    | `BIT`, `BOOLEAN` | For a `bit(n)` column with n > 1, or a `bit` value without a declared length, the targets of the `bit(n)` row of [§8.3](#83-postgresql-column-types) apply, also when the column is unmatched in an open record. |
     | `DOUBLE` | A `money` column is read as specified in [§8.6](#86-money-values) rule 4. |
 
 3. [§8.3](#83-postgresql-column-types) lists the JDBC type that the driver reports for each PostgreSQL type, which selects the rows of [SQL §7.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#76-column-conversion) and [SQL §7.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#77-unmatched-columns) that apply, and the result of those rows and of these changes for each PostgreSQL type.
@@ -590,7 +590,7 @@ The driver reports the following JDBC types for PostgreSQL column types; the con
 | `numeric` | `NUMERIC` | |
 | `money` | `DOUBLE` | `float`, and `string`: the exact amount as a plain decimal number, without a currency symbol or group separators, such as `"1234.56"` ([§8.6](#86-money-values) rule 4). |
 | `boolean`, `bit(1)` | `BIT` | |
-| `bit(n)`, n > 1 | `BIT` | `string`: the bits, such as `"101"`, also as the default type. Every other target type results in an `sql:TypeMismatchError`. |
+| `bit(n)`, n > 1; `bit` without a declared length | `BIT` | `string`: the bits, such as `"101"`, also as the default type. Every other target type results in an `sql:TypeMismatchError`. |
 | `varbit` | `OTHER` | `string`: the bits, such as `"10101"`. |
 | `char(n)`, `varchar`, `text` | `CHAR`, `VARCHAR` | |
 | `bytea` | `BINARY` | `byte[]`; `string`: the driver's text form, such as `"\x0102"`. |
@@ -605,7 +605,7 @@ The driver reports the following JDBC types for PostgreSQL column types; the con
 | Arrays | `ARRAY` | [SQL §7.6](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#76-column-conversion) rule 3, and see the next rows. |
 | Arrays of the geometric, `interval` and range types | `ARRAY` | An array of the value records of [§8.4](#84-postgresql-record-targets), also as the default type. For `tsrange` and `tstzrange`, the elements are `postgresql:TimestampCivilRange` or `postgresql:TimestamptzCivilRange` records when the target type refers to that record type, and `postgresql:TimestampRange` or `postgresql:TimestamptzRange` records otherwise, also as the default type; for `daterange`, they are `postgresql:DateRange` records when the target type refers to `postgresql:DateRange`, and `postgresql:DateRecordRange` records otherwise, also as the default type. |
 | Arrays of the types of the `OTHER` row above, and of `json`, `jsonb`, `xml` and enumerated types | `ARRAY` | An array of `string` values, also for a `json[]` target. |
-| `money[]` | `ARRAY` | An array of `float` values, also as the default type. Each element is read as specified in [§8.6](#86-money-values) rule 4. |
+| `money[]` | `ARRAY` | An array of `float` values, also as the default type. Each element is read as specified in [§8.6](#86-money-values) rule 4. A target whose element type does not accept `float`, or `()` when an element is `NULL`, results in an `sql:TypeMismatchError`. A multidimensional `money` array is read by the driver as other arrays are. |
 
 The JDBC type reported for a PostgreSQL type is driver-defined; the table states it for pgjdbc 42.
 
@@ -667,7 +667,7 @@ For example, with the JVM default time zone UTC, a `timetz` value `10:20:30.5+05
 
 | Condition | Error |
 |---|---|
-| An `xml` column into a `string` target; a `bit(n)` column, n > 1, or a composite column into a target other than those of [§8.3](#83-postgresql-column-types) | `sql:TypeMismatchError` |
+| An `xml` column into a `string` target; a `bit(n)` column, n > 1, a `bit` value without a declared length, or a composite column into a target other than those of [§8.3](#83-postgresql-column-types) | `sql:TypeMismatchError` |
 | A value record target for a column of another PostgreSQL type | `sql:TypeMismatchError` |
 | A record target that is not a value record of this module, for a column of a type of [§8.4](#84-postgresql-record-targets) | `sql:UnsupportedTypeError` |
 | An empty or unbounded range into a range record | `sql:ConversionError` |

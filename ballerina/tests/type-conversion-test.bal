@@ -34,6 +34,8 @@ function initTypeConversionTables() returns error? {
     _ = check dbClient->execute(`CREATE TABLE TcMoney (row_id int, money_type money)`);
     _ = check dbClient->execute(`CREATE OR REPLACE FUNCTION TcByteaOut(OUT bytea_out bytea) AS $$
         BEGIN bytea_out := '\x0102ff'::bytea; END $$ LANGUAGE plpgsql`);
+    _ = check dbClient->execute(`CREATE OR REPLACE FUNCTION TcByteaNullOut(OUT bytea_out bytea) AS $$
+        BEGIN bytea_out := NULL; END $$ LANGUAGE plpgsql`);
     _ = check dbClient->execute(`CREATE OR REPLACE FUNCTION TcXmlOut(OUT xml_out xml) AS $$
         BEGIN xml_out := '<a>b</a>'::xml; END $$ LANGUAGE plpgsql`);
     check dbClient.close();
@@ -134,6 +136,19 @@ function testCompositeColumnRead() returns error? {
     test:assertEquals(typedRow.item.values, ["a,b (\"c\") \\d", "2"]);
     test:assertEquals(nilFieldRow.item.values, ["x", ()]);
     test:assertTrue(otherRecordRow is sql:TypeMismatchError, "Expected sql:TypeMismatchError");
+}
+
+@test:Config {
+    groups: ["type-conversion"],
+    dependsOn: [testCompositeValueWithLiteralSyntax]
+}
+function testCompositeColumnIntoString() returns error? {
+    Client dbClient = check new (host, user, password, executeDb, port);
+    record {|string item;|} row = check dbClient->queryRow(`SELECT item FROM TcComposite WHERE row_id = 1`);
+    string item = check dbClient->queryRow(`SELECT item FROM TcComposite WHERE row_id = 1`);
+    check dbClient.close();
+    test:assertEquals(row.item, "(\"a,b (\"\"c\"\") \\\\d\",2)");
+    test:assertEquals(item, row.item);
 }
 
 @test:Config {
@@ -275,6 +290,24 @@ function testMoneyArrayRead() returns error? {
     test:assertEquals(openRow, {v: [12.34]});
 }
 
+@test:Config {
+    groups: ["type-conversion"]
+}
+function testMoneyArrayTargets() returns error? {
+    Client dbClient = check new (host, user, password, executeDb, port);
+    record {|decimal[] v;|}|error decimalTarget = dbClient->queryRow(`SELECT '{1.50,2.00}'::money[] AS v`);
+    record {|string[] v;|}|error stringTarget = dbClient->queryRow(`SELECT '{1.50,2.00}'::money[] AS v`);
+    record {|float[] v;|}|error nullIntoFloat = dbClient->queryRow(`SELECT '{1.50,NULL}'::money[] AS v`);
+    record {}|error twoDimensional = dbClient->queryRow(`SELECT '{{1.50,2.00},{3.00,4.00}}'::money[] AS v`);
+    check dbClient.close();
+    test:assertTrue(decimalTarget is sql:TypeMismatchError, "Expected sql:TypeMismatchError");
+    test:assertTrue(stringTarget is sql:TypeMismatchError, "Expected sql:TypeMismatchError");
+    test:assertTrue(nullIntoFloat is sql:TypeMismatchError, "Expected sql:TypeMismatchError");
+    if twoDimensional is record {} {
+        test:assertNotEquals(twoDimensional["v"], [1502.0, 3004.0]);
+    }
+}
+
 type MoneyTextRow record {|
     string v;
 |};
@@ -363,13 +396,25 @@ function testUnknownMoneyLocale() {
 @test:Config {
     groups: ["type-conversion"]
 }
+function testMoneyLocaleWithControlWhitespace() {
+    Client|sql:Error dbClient = new (host, user, password, executeDb, port, {moneyLocale: "C\t-c\tsearch_path=x"});
+    test:assertTrue(dbClient is sql:ApplicationError, "Expected sql:ApplicationError");
+}
+
+@test:Config {
+    groups: ["type-conversion"]
+}
 function testBitStringColumnRead() returns error? {
     Client dbClient = check new (host, user, password, executeDb, port);
     record {|string v;|} bits = check dbClient->queryRow(`SELECT B'101'::bit(3) AS v`);
     record {|int v;|}|error intTarget = dbClient->queryRow(`SELECT B'101'::bit(3) AS v`);
     record {|boolean v;|} singleBit = check dbClient->queryRow(`SELECT B'1'::bit(1) AS v`);
+    record {|string v;|} unconstrained = check dbClient->queryRow(`SELECT B'101' AS v`);
+    record {} unconstrainedDefault = check dbClient->queryRow(`SELECT B'101' AS v`);
     check dbClient.close();
     test:assertEquals(bits.v, "101");
+    test:assertEquals(unconstrained.v, "101");
+    test:assertEquals(unconstrainedDefault, {v: "101"});
     test:assertTrue(intTarget is sql:TypeMismatchError, "Expected sql:TypeMismatchError");
     test:assertEquals(singleBit.v, true);
 }
@@ -399,4 +444,16 @@ function testByteaAndXmlOutParameters() returns error? {
     test:assertEquals(bytes, [1, 2, 255]);
     test:assertEquals(check byteaOut.get(string), "\\x0102ff");
     test:assertEquals(check xmlOut.get(string), "<a>b</a>");
+}
+
+@test:Config {
+    groups: ["type-conversion"]
+}
+function testNullByteaOutParameter() returns error? {
+    ByteaOutParameter byteaOut = new ();
+    _ = check callFunction(`{ call TcByteaNullOut(${byteaOut}) }`, executeDb);
+    byte[]|sql:Error bytes = byteaOut.get();
+    string|sql:Error text = byteaOut.get(string);
+    test:assertEquals(bytes, ());
+    test:assertEquals(text, ());
 }
