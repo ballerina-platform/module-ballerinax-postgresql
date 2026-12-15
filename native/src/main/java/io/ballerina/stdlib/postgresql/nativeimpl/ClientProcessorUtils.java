@@ -25,6 +25,7 @@ import io.ballerina.stdlib.postgresql.Constants;
 import io.ballerina.stdlib.postgresql.utils.Utils;
 import io.ballerina.stdlib.sql.datasource.SQLDatasource;
 import io.ballerina.stdlib.sql.observability.ObservabilityUtils;
+import io.ballerina.stdlib.sql.utils.ErrorGenerator;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -58,6 +59,13 @@ public class ClientProcessorUtils {
         BMap properties = null;
         Properties poolProperties = null;
         if (options != null) {
+            BString moneyLocale = options.getStringValue(Constants.Options.MONEY_LOCALE);
+            if (moneyLocale != null && moneyLocale.getValue().chars().anyMatch(c -> c != ' '
+                    && Character.isWhitespace(c))) {
+                // The server splits startup options at any whitespace, and only a space can be escaped.
+                return ErrorGenerator.getSQLApplicationError(
+                        "The moneyLocale option must not contain whitespace other than a space.");
+            }
             properties = Utils.generateOptionsMap(options);
             Object connectTimeout = properties.get(Constants.DatabaseProps.CONNECT_TIMEOUT);
             if (connectTimeout != null) {
