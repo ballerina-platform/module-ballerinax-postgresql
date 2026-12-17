@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - [Support XA transactions through the `useXADatasource` client option](https://github.com/ballerina-platform/ballerina-library/issues/10016)
 
+### Changed
+- Updated the minimum required Ballerina distribution to 2201.14.2 (Swan Lake Update 14) with Java 25 support, and cdc to 1.6.0, which adds CDC observability
+
 ## [1.19.2] - 2026-11-27
 
 ### Fixed
