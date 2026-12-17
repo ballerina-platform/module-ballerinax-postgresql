@@ -64,6 +64,7 @@ public final class Constants {
         public static final BString BINARY_TRANSFER = StringUtils.fromString("binaryTransfer");
         public static final BString CURRENT_SCHEMA = StringUtils.fromString("currentSchema");
         public static final BString USE_XA_DATASOURCE = StringUtils.fromString("useXADatasource");
+        public static final BString PROPERTIES = StringUtils.fromString("properties");
     }
     /**
      * Constants for ssl configuration.
